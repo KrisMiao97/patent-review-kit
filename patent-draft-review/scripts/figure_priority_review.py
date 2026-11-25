@@ -29,7 +29,7 @@ def issue_priority(impact):
     return "medium" if claim == "local" or effect == "local" else "low"
 
 
-def validate_figure_priority(data):
+def validate_figure_priority(data, *, check_priorities=True):
     audit = data.get("figure_audit")
     if not isinstance(audit, dict):
         raise ValueError("新版报告必须有 figure_audit")
@@ -41,9 +41,10 @@ def validate_figure_priority(data):
     expected = {(row["figure"], row["page"]): row["visual_status"] for row in data["figures"]}
     drawing_coverage = next(row["status"] for row in data["coverage"] if row["section"] == "drawings")
     issues = {issue["id"]: issue for issue in data["issues"]}
-    for issue in issues.values():
-        if issue_priority(issue.get("impact")) != issue["priority"]:
-            raise ValueError(f"意见 {issue['id']} 的优先级与权项、效果影响不符")
+    if check_priorities:
+        for issue in issues.values():
+            if issue_priority(issue.get("impact")) != issue["priority"]:
+                raise ValueError(f"意见 {issue['id']} 的优先级与权项、效果影响不符")
     if status == "not_applicable":
         text(audit.get("reason"), "figure_audit.reason")
         if expected or views or legend or data.get("drawing_pages") or drawing_coverage != "na":

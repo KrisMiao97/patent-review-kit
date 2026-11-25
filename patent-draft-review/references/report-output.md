@@ -47,7 +47,7 @@ python scripts/render_review.py 审核数据.json --output 案件名_专利审�
 | `edits[]` | 至少一条，每条含 `location,operation,applicability,text,condition,sync`。依次写目标位置、具体动作、适用阶段、候选文字、采纳条件、同步位置。条件或同步项不适用时写明「无额外条件」或「无需同步」及理由。 |
 | `edits[].applicability` | `kind,note`。`kind` 取 `current_draft`（当前稿件可考虑）、`review`（本轮可做的核查）、`future_draft`（后续新稿参考）、`procedure_check`（先核对适用程序）。授权后或阶段待核时不允许填 `current_draft`。在 `note` 写清范围和限制，例如把授权后待核的权项建议与后续新稿的说明书改写分开。 |
 
-旧数据未填 `schema_version` 或填 `1` 时，保留原意见的 `location`、`problem` 和 `reference_fix`。版本 `2` 保留原文、法律判断和改法结构。两版缺失的适用阶段显示为待补核，首页保留待确认意见链接。返稿复核时逐条查证并补足因果记录后迁移为 `4`，沿用意见编号和处理记录。
+旧数据未填 `schema_version` 或填 `1` 时，保留原意见的 `location`、`problem` 和 `reference_fix`。版本 `2` 保留原文、法律判断和改法结构。两版缺失的适用阶段显示为待补核，首页保留待确认意见链接。返稿复核时逐条查证并补齐因果核查、逐图标号和影响分级，再将 `schema_version` 设为 `5`，沿用意见编号和处理记录。已核查的独权检索判断同时补齐逐特征证据。
 
 `visual_status` 取 `seen,text_only,unclear,unread,missing,na`，对应图上可见、仅正文记载、图已看但辨识不足、未实看、图未取得、不适用。以具体限定或逐图核对项为单位填写。`issues` 在图和矩阵行中为意见编号列表，无关联时写空列表。编号可用 `R-01`。报告中的 Word 下载链接须指向实际存在的同目录 DOCX。生成完成后核对交付状态再分享。
 

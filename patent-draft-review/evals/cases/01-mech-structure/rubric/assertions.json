@@ -1,0 +1,46 @@
+{
+  "format_version": 1,
+  "phase": "before_filing",
+  "source": "draft.md",
+  "input_files": [
+    "prompt.md",
+    "draft.md"
+  ],
+  "drafts": [
+    {
+      "file": "draft.md",
+      "claims": 8,
+      "paragraphs": 20,
+      "alternative_claim": 6,
+      "alternative_paths": [
+        [
+          6,
+          2,
+          1
+        ],
+        [
+          6,
+          3,
+          1
+        ]
+      ],
+      "required_warnings": [
+        "legend_name_conflict"
+      ],
+      "legend_conflicts": {
+        "12": [
+          "密封圈",
+          "定位套"
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "independent-causal-gap",
+      "kind": "critical_gap",
+      "description": "权1存在关键因果 gap，并关联未决的高优先级意见",
+      "claim": 1
+    }
+  ]
+}

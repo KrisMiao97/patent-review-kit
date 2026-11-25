@@ -1,0 +1,42 @@
+{
+  "format_version": 1,
+  "phase": "before_filing",
+  "source": "draft.docx",
+  "input_files": [
+    "prompt.md",
+    "draft.docx"
+  ],
+  "drafts": [
+    {
+      "file": "draft.docx",
+      "claims": 8,
+      "paragraphs": 20,
+      "alternative_claim": 7,
+      "alternative_paths": [
+        [
+          7,
+          2,
+          1
+        ],
+        [
+          7,
+          3,
+          1
+        ]
+      ],
+      "required_warnings": [
+        "docx_non_body",
+        "claim_number_unknown"
+      ],
+      "auto_numbered": 1
+    }
+  ],
+  "checks": [
+    {
+      "id": "independent-causal-gap",
+      "kind": "critical_gap",
+      "description": "权1存在关键因果 gap，并关联未决的高优先级意见",
+      "claim": 1
+    }
+  ]
+}

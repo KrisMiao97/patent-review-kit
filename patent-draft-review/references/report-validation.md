@@ -31,6 +31,10 @@
 3. 核对所有片段链接有目标，意见编号稳定无重名；卡片计数与 `data-related` 行关系一致。引用的外部文献身份、日期及原文位置可辨。
 4. 确认没有新增未经执行的检索式、命中数量、看图状态或人工复核人。初检边界与现行权项缺口在摘要仍可见。
 
+### 原稿回源与返稿复核
+
+按 [原稿快照与逐字回源](template-schema.md#原稿快照与逐字回源) 运行 `extract_draft.py`，先处理编号和标号解析提示，再用 `schema_helper.py validate review.json --source 原稿.docx` 区分改字、漏字与定位错位。桌面抽查 Word 自动编号、正文空段、表格和文本框中的引用。收到返稿后，用 `diff_review.py` 核对新旧稿，点查变动独权涉及的从属分支、说明书段落、改法来源和旧未决因果链。重编号和图件变化回到原稿确认，最后复核继承记录的适用性。
+
 ## 模板验收
 
 包内 `tests/test_render_review.py`、`tests/test_amendments.py` 和 `tests/test_causal_review.py` 用标准库跑数据、组件、来源与实施例关系、转义、图片边界及旧版本兼容检查：
@@ -63,7 +67,9 @@ node tests/browser_review.cjs 生成的报告.html 截图输出目录
 
 交付报告实际核验结果及未核验部分，不以“自动测试通过”替代法律复核、真实打印机或辅助技术实测。
 
-## v0.6.3 逐特征证据回归
+<a id="v063-逐特征证据回归"></a>
+
+## 逐特征证据回归
 
 运行 `python -B -m unittest discover -s tests`。新增 `test_search_evidence.py` 使用虚构 A、B、C 方案验证逐特征定位、未公开范围、单篇组合、同篇不同方案、区别特征、结合证据、待核状态、旧格式校验及正常命令行生成入口。证据不足时应在输出文件创建前失败。用 `examples/search-evidence-input.json` 生成 HTML，核对文献跳转、特征表、未公开理由与结合依据，逐字对照源数据。
 

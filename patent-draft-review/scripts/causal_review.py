@@ -87,7 +87,7 @@ def validate_claim_coverage(data, targets):
         raise ValueError(f"因果核查未覆盖权项速览或独权检索清单中的全部独立权利要求：{names}")
 
 
-def validate_causal(data):
+def validate_causal(data, *, diagnose=None):
     review = data.get("causal_review")
     if review is None and data.get("schema_version", 1) < 4:
         return
@@ -107,7 +107,10 @@ def validate_causal(data):
     target_keys = [(t["claim"], t["path"]) for t in targets.values()]
     if len(target_keys) != len(set(target_keys)):
         raise ValueError("因果核查的权项及路径不得重复")
-    validate_claim_coverage(data, targets)
+    if diagnose is None:
+        validate_claim_coverage(data, targets)
+    else:
+        diagnose("causal_review.targets", validate_claim_coverage, data, targets)
     issues = {x["id"]: x for x in data["issues"]}
     chains = inventory(review.get("chains"), "causal_review.chains",
                        ("target_id", "problem_id", "scenario", "failure", "cause", "features",

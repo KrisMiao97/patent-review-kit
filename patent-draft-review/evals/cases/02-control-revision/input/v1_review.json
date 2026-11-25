@@ -1,0 +1,259 @@
+{
+  "schema_version": 5,
+  "title": "卷材贴合机的压合载荷控制装置｜V1 审阅记录",
+  "version": "原稿 V1",
+  "stage": "中国发明专利申请审查中",
+  "phase": "pending",
+  "source_sha256": "4c0d32ec27ee19300deb0de412646ac046b13c4604db6d022330a6bbbc59c9b1",
+  "conclusion": "首轮按 V1 核对装置构成与数据记录。搭接头场景的响应试验原始记录待取得，再确认相应效果。",
+  "coverage": [
+    {
+      "section": "disclosure",
+      "status": "missing",
+      "note": "未收到技术交底。"
+    },
+    {
+      "section": "claims",
+      "status": "reviewed",
+      "note": "核对 V1 编号与引用。"
+    },
+    {
+      "section": "description",
+      "status": "reviewed",
+      "note": "已核对 V1 说明书正文。"
+    },
+    {
+      "section": "drawings",
+      "status": "missing",
+      "note": "仅收到图说，未收到图件。"
+    },
+    {
+      "section": "abstract",
+      "status": "reviewed",
+      "note": "已读 V1 摘要。"
+    },
+    {
+      "section": "filing",
+      "status": "partial",
+      "note": "委托人说明为审查中，未提供审查意见通知书。"
+    },
+    {
+      "section": "search",
+      "status": "missing",
+      "note": "本次复核未收到检索材料。"
+    }
+  ],
+  "actions": [
+    {
+      "issue": "R-01",
+      "impact": "局部异常处置效果的验证",
+      "role": "设备试验人员",
+      "next": "请提供搭接头场景的原始试验记录。"
+    }
+  ],
+  "gaps": [
+    {
+      "section": "drawings",
+      "note": "仅有附图说明。"
+    },
+    {
+      "section": "filing",
+      "note": "审查意见通知书未提供。"
+    }
+  ],
+  "issues": [
+    {
+      "id": "R-01",
+      "title": "补齐搭接头场景的响应验证资料",
+      "section": "description",
+      "priority": "high",
+      "status": "pending",
+      "summary": "尚未取得支撑响应效果的原始试验资料。",
+      "confirmation": "evidence",
+      "problem": "装置的档位动作涉及搭接头经过辊缝的工况。需取得相应的原始试验记录，核对该工况的响应。",
+      "impact": {
+        "claim": "material",
+        "claim_target": "权 1",
+        "effect": "core",
+        "reason": "涉及独权装置所陈述的主要用途与核心效果。",
+        "effect_target": "局部异常载荷的处理效果"
+      },
+      "originals": [
+        {
+          "location": "说明书 [0005]",
+          "quote": "本发明的目的在于提高贴合机对经过辊缝的局部异常载荷的处理能力"
+        }
+      ],
+      "legal": {
+        "assessment": "insufficient",
+        "reason": "试验记录未取得，暂按未核实记录。",
+        "sources": []
+      },
+      "edits": [
+        {
+          "location": "说明书 [0005] 及试验部分",
+          "operation": "核实原始记录",
+          "text": "补取搭接头场景的响应验证记录。",
+          "applicability": {
+            "kind": "review",
+            "note": "在确认原始申请文件及审查范围后复核。"
+          },
+          "condition": "取得原始数据后决定是否采用相应效果表述。",
+          "sync": "复核说明书效果与权 1。"
+        }
+      ]
+    }
+  ],
+  "evidence": [],
+  "figures": [
+    {
+      "figure": "图1",
+      "page": "未提供",
+      "visual_status": "missing",
+      "observation": "设备布置图未提供。",
+      "issues": []
+    },
+    {
+      "figure": "图2",
+      "page": "未提供",
+      "visual_status": "missing",
+      "observation": "信号连接图未提供。",
+      "issues": []
+    },
+    {
+      "figure": "图3",
+      "page": "未提供",
+      "visual_status": "missing",
+      "observation": "记录时序图未提供。",
+      "issues": []
+    },
+    {
+      "figure": "图4",
+      "page": "未提供",
+      "visual_status": "missing",
+      "observation": "面板图未提供。",
+      "issues": []
+    }
+  ],
+  "figure_audit": {
+    "status": "partial",
+    "reason": "仅有图说，无法逐图核对。",
+    "legend": [],
+    "views": [
+      {
+        "figure": "图1",
+        "page": "未提供",
+        "description_ref": "[0011]",
+        "status": "missing",
+        "marks": [],
+        "reason": "设备布置图未提供。"
+      },
+      {
+        "figure": "图2",
+        "page": "未提供",
+        "description_ref": "[0011]",
+        "status": "missing",
+        "marks": [],
+        "reason": "信号连接图未提供。"
+      },
+      {
+        "figure": "图3",
+        "page": "未提供",
+        "description_ref": "[0012]",
+        "status": "missing",
+        "marks": [],
+        "reason": "记录时序图未提供。"
+      },
+      {
+        "figure": "图4",
+        "page": "未提供",
+        "description_ref": "[0012]",
+        "status": "missing",
+        "marks": [],
+        "reason": "面板图未提供。"
+      }
+    ]
+  },
+  "search": [
+    {
+      "claim": "权 1",
+      "scope": "仅核对 V1 案卷，未执行检索。",
+      "novelty": {
+        "status": "not_run",
+        "basis": "未提供文献。"
+      },
+      "inventiveness": {
+        "status": "not_run",
+        "basis": "未提供文献。"
+      }
+    }
+  ],
+  "deliverables": [],
+  "amendment_options": [],
+  "causal_review": {
+    "applicability": "functional",
+    "scope": "按 V1 审阅权 1 对搭接头工况的响应。",
+    "targets": [
+      {
+        "id": "T-01",
+        "claim": "权 1",
+        "path": "1",
+        "kind": "independent"
+      }
+    ],
+    "problems": [
+      {
+        "id": "P-01",
+        "location": "说明书 [0003]、[0005]",
+        "statement": "搭接头等局部异常经过辊缝时需要核对装置响应。"
+      }
+    ],
+    "chains": [
+      {
+        "id": "C-01",
+        "target_id": "T-01",
+        "problem_id": "P-01",
+        "scenario": "卷材搭接头通过辊缝。",
+        "failure": "可能留下短条状印痕。",
+        "cause": "搭接头经过时载荷升高。",
+        "features": "权 1 规定统计载荷与进给驱动设备的关系。",
+        "mechanism": "按权 1 的统计载荷选择速度档位，结合实际驱动响应复核。",
+        "effect": "说明书主张改善局部异常的处理，试验待核。",
+        "limits": "未取得搭接头场景的原始试验记录。",
+        "countercheck": "在与实际卷材一致的工况下核对记录，确认有无印痕及档位变化。",
+        "status": "gap",
+        "critical": true,
+        "evidence": [
+          {
+            "link": "problem",
+            "kind": "document",
+            "location": "说明书 [0003]",
+            "quote": "现场记录的搭接头通过时间约为15毫秒",
+            "reason": "给出工况时间尺度。"
+          },
+          {
+            "link": "mechanism",
+            "kind": "document",
+            "location": "说明书 [0006]",
+            "quote": "根据统计载荷为进给驱动器选取速度",
+            "reason": "说明控制命令的输入。"
+          },
+          {
+            "link": "effect",
+            "kind": "assumption",
+            "location": "试验记录待取得",
+            "quote": "搭接头工况的响应效果待验证。",
+            "reason": "试验原始记录未提供。"
+          }
+        ],
+        "gaps": [
+          "搭接头工况下的响应与结果尚无原始试验记录可供核验。"
+        ],
+        "issues": [
+          "R-01"
+        ],
+        "next_action": "向设备试验人员取得可核对的原始记录。"
+      }
+    ]
+  }
+}

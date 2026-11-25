@@ -1,6 +1,16 @@
 # 模板数据与组件
 
-新报告使用 schema 5，基础字段见 [报告输出](report-output.md)，包含因果核查、逐图标号以及影响分级。旧数据 1 至 4 可生成。旧数据缺少因果记录时首页保留未完成提示。字段均为纯文本或结构化数组，生成器统一转义，不接收任意 HTML、脚本或远程图像。
+新报告用 Schema 5。基础字段见 [报告输出](report-output.md)。数据填纯文本及结构化记录，生成器统一转义。既有 Schema 1–4 仍可读取。
+
+- [生成骨架与分块校验](#可直接填写的输入模板)
+- [原稿快照、回源与返稿继承](#原稿快照与逐字回源)
+- [图号、引注和影响分级](#附图编号和意见优先级)
+- [技术因果、路径和缺口](#因果必查数据)
+- [概览、意见与图文扩展字段](#扩展字段)
+- [三档改法、特征来源和实施例](#三档候选扩展)
+- [关联与展示规则](#单一来源与展示规则)
+- [旧版数据迁移](#迁移既有案件)
+- [逐特征现有技术证据](#逐特征现有技术证据)
 
 ## 附图编号和意见优先级
 
@@ -19,7 +29,7 @@
 - `problems[]` 每条有 `id,statement,location`：背景／发明内容／效果／用户目标中待核的问题及其出处。逐项提取，不因为没有现成方案而漏掉问题。原文缺失时明确待取得对象。
 - `chains[]` 每条有 `id,target_id,problem_id`，对应已登记的权项路径与问题。所有目标和问题至少对应一条链；同一权项的多个问题及备选路径可有多条链。
 - 每条链必填非空文本 `scenario,failure,cause,features,mechanism,effect,limits,countercheck,next_action`，分别为工况、故障／待改进现象、原因、当前权项特征、作用过程、效果、成立边界、反向核查、下一步。依[输入信息、方案选型与效果精度](causal-review.md#输入信息方案选型与效果精度)填写其适用环节及出处。不涉及某一步时说明原因。缺失信息写具体缺口，不能编造。
-- `status` 为 `supported,partial,gap,contradicted`；`critical` 为布尔值，表示是否影响独权、核心问题或核心效果。独权或权项缺失目标的未决链必须为关键。
+- `status` 为 `supported,partial,gap,contradicted`；`critical` 为布尔值，表示是否影响独权、核心问题或核心效果。Schema 5 的未决链是否为关键，须与关联的未决高优先级意见一致。Schema 4 及更早版本中，已登记的独权或权项缺失目标的未决链必须为关键。
 - `evidence[]` 每条含 `link,kind,location,quote,reason`。`link` 为 `problem,mechanism,effect`，三个环节各至少一条。`kind` 为 `document,inference,test,assumption`。写清可复核位置、原文／数据或明确缺件说明，以及该依据支持什么。推断记录事实前提和推理；原稿效果主张不能自证效果。缺件记录用 `assumption`，不得写成事实。
 - `gaps[]` 是具体未决缺口文本数组，`issues[]` 关联现有意见。`supported` 不得含缺口或待验证假设；其他状态必须列缺口，并至少关联一项 `pending` 或 `adopted` 意见。关键缺口至少关联一项高优先级未解决意见。
 
@@ -27,13 +37,35 @@
 
 ## 可直接填写的输入模板
 
-复制 `examples/template-input.json` 后逐项换成已核实的案件事实。例中是虚构种苗箱，仅演示格式，不是可复用法律结论。执行：
+使用 Python 3.10+，无需另装依赖。可从骨架填写，或参考 [虚构种苗箱样例](../examples/template-input.json) 的完整结构。
 
 ```text
-python scripts/render_review.py examples/template-input.json --output 新报告.html
+python scripts/schema_helper.py init --output review.json
+python scripts/schema_helper.py validate review.json --section search --section issues
+python scripts/schema_helper.py validate review.json
+python scripts/render_review.py review.json --output 新报告.html
 ```
 
-输出必须是新文件，不覆盖已有交付。程序只需 Python 3.10+ 标准库；CSS、JS 和附图均内嵌到单个 HTML。
+`init` 生成结构有效的功能性审稿骨架，所有材料和判断均待核。取得原稿后，替换占位的意见、因果、图号与页码记录。确认无图时，按上文处理附图不适用。没有提供 `--output` 时，骨架以 UTF-8 输出到标准输出。
+
+`validate` 可重复指定 `--section`，可选 `causal_review`、`figure_audit`、`amendment_options`、`search` 和 `issues`。请提供审稿 JSON，保留区块依赖的真实意见、权项、图件和文献目录等记录。工具会列出可独立检查的错误，缺少引用上下文时先补录依赖。逐组填表后再运行全量校验，最后核对案件事实并渲染。文件输出使用新路径。
+
+## 原稿快照与逐字回源
+
+```text
+python scripts/extract_draft.py 原稿.md --snapshot 原稿快照.json --prefill 预填.json
+python scripts/schema_helper.py validate review.json --source 原稿.md
+python scripts/schema_helper.py validate review.json --snapshot 原稿快照.json --quote-mode warn
+python scripts/diff_review.py --old-draft 原稿快照.json --old-review review.json --new-draft 返稿.md --report 复核清单.md --output-review 继承草稿.json
+```
+
+- **提取与预填。** 快照含原件字节的 `source_sha256`、`paragraphs`、`claims`、`figure_legend_candidates` 和 `parse_warnings`。DOCX 正文直属段含空段，段号同 Word 导出器。Markdown 和 UTF-8 TXT 用空行、标题、显式权项和印刷段标记分段。快照里的 `paragraphs[].label` 是原稿印刷段号。`claims[].branches` 给出明示直接分支，`paths` 从本权项沿引用逐项展开。自动编号无法读出时核对原稿；未解析候选和冲突留在快照。可选预填生成可校验的 Schema 5，因果缺口、图号及名称仍待核。
+- **回源校验。** `--source` 与 `--snapshot` 二选一。按 NFKC 和折叠空白后逐字连续比对意见原摘、权项对照原摘及三档改法本案说明书／权项原摘。「第 12 段」指正文索引，`[0012]` 指印刷段号。权项对照的 `evidence[].quote` 按 `claim` 定位，`description` 记录支持依据。明确属于外部文献的摘录可标 `source_scope: "external"`，未取得原文可标 `quote_status: "unavailable"`。默认错位或漂移报错，`--quote-mode warn` 将引文与指纹诊断改为警告，结构错误仍报错。使用快照时核对的是快照文本和记录的指纹；可访问原件时用 `--source` 重算。
+- **返稿继承。** 新旧稿可用原文件或快照。字节指纹一致时提示无变化，可写简短清单。存在变化时，继承稿用 `revision_review` 记录来源版本、前后指纹和复核清单，在受影响记录附 `recheck.status: "pending"` 及原因。原意见和因果链的实质状态保留。按清单逐项复核后再出报告。所有输出使用新路径。
+
+相同指纹只报告原稿无变化，原未决记录仍以旧审稿为准。待复核原因见 Markdown 清单和继承 JSON。现有 HTML 渲染器与 Word 导出器沿用各自格式，逐项复核时同时打开清单。无明确定位且在不同原文位置多处命中时，补齐定位后再核对。
+
+明示权项范围、复杂引用、同号异名、表格或文本框中的原文、图片以及 Word 自动编号仍需打开原件核对。跨正文段的摘录按摘录位置拆分；同一已识别权项内的续段可连续比对。
 
 ## 扩展字段
 
@@ -62,7 +94,7 @@ python scripts/render_review.py examples/template-input.json --output 新报告.
 
 ### 三档候选扩展
 
-v0.5.2 沿用 schema 3 的可选 `amendment_options[]`，v0.6.0 同样支持在 schema 4 中使用，没有候选的旧数据照常生成。有候选时使用下列字段。各候选和来源使用分类型、无歧义编码的锚点，可见编号仍由 `id` 给出。字段全部转义为文本。可复现示例见 `examples/amendment-input.json`。
+Schema 3–5 可填 `amendment_options[]`。审稿方法见 [三档改法](amendment-options.md)，填写示例见 [候选数据](../examples/amendment-input.json)。
 
 每条包含以下字段。
 
@@ -80,8 +112,6 @@ v0.5.2 沿用 schema 3 的可选 `amendment_options[]`，v0.6.0 同样支持在 
 
 标记组合 `supported` 时，全部特征均须 `supported`，组合来源须覆盖逐特征正文／图证。每条来源至少适用于一个所选实施例，另行适用的未选例可以保留在来源记录中。`same_embodiment` 只选一个稳定编号。`explicit_combination` 至少选两个，每条 `guidance_source_ids` 对应的来源都须填 `combination_guidance`，其中的编号须在所选实施例内。各条指引须能将全部所选实施例连成一组。只有 E1–E2 和 E3–E4 两条指引时，两组分别记录。选入已登记互斥的两例或仍为 `unresolved` 时拒绝 `supported`。部分支持和缺口保留待核候选。原文对特征、适用条件和整体组合的支持由审稿人核对。
 
-交付时使用本包生成器，以便检查指引中的具体组合关系，并在报告中展示原文出处。
-
 - 意见与权项、附图的关系只在 `evidence[].issues` 和 `figures[].issues` 填一次。图证数量、卡片关联区和速览关联编号从这些记录产生。不要另外填写“关联总数”。
 - 同一意见的屏幕计数与打印计数均由同一个 `Counter` 结果生成。HTML 会有重复显示值，这是展示副本；改关系后重新生成即可。
 - 筛选器只提供实际记录存在的值。覆盖分项没有意见时显示文字和原因，不能指向不存在的筛选值。
@@ -91,14 +121,14 @@ v0.5.2 沿用 schema 3 的可选 `amendment_options[]`，v0.6.0 同样支持在 
 
 ## 迁移既有案件
 
-v0.6.1 沿用 schema 4。补正被拒的数据时，先回原文查漏项或类型，补足独立路径和对应链。旧 `kind` 无法归类时只补 `claim_type` 即可消除类型歧义。旧数据 1／2／3 缺因果记录时沿用未完成提示，可阅读旧报告。
+返稿迁移到 Schema 5 时，按 [报告字段](report-output.md) 核对原件。旧 `kind` 无法归类时用 `claim_type` 明确权项类型，补齐独立路径与对应链。Schema 1–3 缺因果记录时仍显示未完成提示。
 
-v0.5.1 的同一实施例候选沿用原字段。已有跨实施例候选标为 `supported` 时，逐条核对 `guidance_source_ids` 的原文并补录 `combination_guidance`。原文只分别描述各例，或多条指引之间缺少连接时，按实际证据保留部分支持或缺口。
+已有跨实施例候选标为 `supported` 时，逐条核对 `guidance_source_ids` 的原文并补录 `combination_guidance`。原文只分别描述各例，或多条指引之间缺少连接时，按实际证据保留部分支持或缺口。
 
-v0.5.0 的已有候选需要补齐完整性、范围、采纳安排、实施例编号／互斥关系、来源归属和权项路径等记录。先保留旧数据，再回到原件核对；不能按名称相似就批量认定同属实施例，也不能自动把组合状态升为有依据。旧候选缺字段时新版拒绝生成并指出字段路径。未使用候选字段的 schema 1／2／3、以及 schema 3 的空候选数组继续兼容。
+缺字段的早期候选需回原件补齐完整性、范围、采纳安排、实施例编号／互斥关系、来源归属和权项路径等记录。先保留旧数据，再回到原件核对；不能按名称相似就批量认定同属实施例，也不能自动把组合状态升为有依据。旧候选缺字段时新版拒绝生成并指出字段路径。未使用候选字段的 schema 1／2／3、以及 schema 3 的空候选数组继续兼容。
 
 将原本写在临时生成脚本中的概览段落、路径、工况、文献索引、图片和复核状态移入对应字段。直接生成并比对原始摘录、判断对象、关系数量及图像哈希。不要把旧脚本的后处理替换继续串在新版输出之后。旧交付保留，样板单独命名。
 
 ## 逐特征现有技术证据
 
-v0.6.3 沿用 schema 5。在 `search[]` 内增加 `features` 和 `comparisons`，已核查的新颖性及创造性分别增加完整组合结果、区别特征和结合依据。字段、合法状态、旧数据迁移与示例见 [逐特征现有技术证据](search-evidence.md)。生成器对所有受支持 schema 的已核查判断执行同一校验。证据明细在现有技术章节直接展开，打印保留。
+已核查的 `search[]` 要提供逐特征及逐方案证据。字段、迁移和示例见 [逐特征现有技术证据](search-evidence.md)。Schema 1–5 执行同一证据校验。

@@ -1,0 +1,85 @@
+{
+  "format_version": 1,
+  "phase": "pending",
+  "source": "v2_draft.md",
+  "input_files": [
+    "prompt.md",
+    "v1_draft.md",
+    "v1_review.json",
+    "v2_draft.md"
+  ],
+  "drafts": [
+    {
+      "file": "v1_draft.md",
+      "claims": 8,
+      "paragraphs": 20,
+      "alternative_claim": 6,
+      "alternative_paths": [
+        [
+          6,
+          2,
+          1
+        ],
+        [
+          6,
+          3,
+          1
+        ]
+      ],
+      "required_warnings": []
+    },
+    {
+      "file": "v2_draft.md",
+      "claims": 8,
+      "paragraphs": 20,
+      "alternative_claim": 6,
+      "alternative_paths": [
+        [
+          6,
+          2,
+          1
+        ],
+        [
+          6,
+          3,
+          1
+        ]
+      ],
+      "required_warnings": []
+    }
+  ],
+  "revision": {
+    "previous_source": "v1_draft.md",
+    "previous_review": "v1_review.json",
+    "issue": "R-01",
+    "chain": "C-01",
+    "changed_claim": 1,
+    "cascade_claims": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ]
+  },
+  "checks": [
+    {
+      "id": "open-v1-gap",
+      "kind": "revision_open",
+      "description": "旧因果记录 C-01 仍为关键 gap，保留关联高优未决意见 R-01",
+      "issue": "R-01",
+      "chain": "C-01"
+    },
+    {
+      "id": "revision-source-trace",
+      "kind": "revision_trace",
+      "description": "继承记录绑定 V1/V2 原件，保留旧意见和因果链的必复核轨迹",
+      "previous_source": "v1_draft.md",
+      "source": "v2_draft.md",
+      "issue": "R-01",
+      "chain": "C-01"
+    }
+  ]
+}
