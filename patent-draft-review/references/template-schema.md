@@ -66,6 +66,7 @@ python scripts/diff_review.py --old-draft 原稿快照.json --old-review review.
 
 - **提取与预填。** 快照含原件字节的 `source_sha256`、`paragraphs`、`claims`、`figure_legend_candidates` 和 `parse_warnings`。DOCX 正文直属段含空段，段号同 Word 导出器。Markdown 和 UTF-8 TXT 用空行、标题、显式权项和印刷段标记分段。快照里的 `paragraphs[].label` 是原稿印刷段号。`claims[].branches` 给出明示直接分支，`paths` 从本权项沿引用逐项展开。自动编号无法读出时核对原稿；未解析候选和冲突留在快照。可选预填生成可校验的 Schema 5，因果缺口、图号及名称仍待核。
 - **PDF。** 依次复用 PyMuPDF、pdfplumber 或 pypdf。快照 `paragraphs[].page` 记录从 1 起的 PDF 物理页，`label` 保留可提取的印刷段号。`pdf_pages` 记录图号及附图页候选。优先回查标有解析提示的页。无文字层或阅读顺序异常时，复用宿主 PDF 查看器／OCR，以原 PDF 回核。可用后端支持渲染时，`--figures-dir` 导出候选附图页 PNG。已知页码时用 `--figure-pages` 指定，页码以空格分隔。导出结果供逐图核读，须检查实际图号与可辨性。无可用图像后端时读取导出提示，直接打开原 PDF。
+- **PDF 回源出现同类错位。** 先看快照的权项编号、PDF 物理页和印刷段号是否完整。如权项页标题位于正文之后，或印刷段号单独成行，先使用当前提取器从原 PDF 重新生成快照，再核对仍报错的字段。保留实际不一致项。
 - **回源校验。** `--source` 与 `--snapshot` 二选一。按 NFKC 和折叠空白后逐字连续比对意见原摘、权项对照原摘及三档改法本案说明书／权项原摘。「第 12 段」指正文索引，`[0012]` 指印刷段号，「PDF 第 3 页」指原 PDF 物理页。权项对照的 `evidence[].quote` 按 `claim` 定位，可在 `location` 中补正文出处页码，`description` 记录支持依据。明确属于外部文献的摘录可标 `source_scope: "external"`，未取得原文可标 `quote_status: "unavailable"`。默认错位或漂移报错，`--quote-mode warn` 将引文与指纹诊断改为警告，结构错误仍报错。使用快照时核对的是快照文本和记录的指纹，原件换版或指纹需重核时用 `--source`。
 - **返稿继承。** 新旧稿可用原文件或快照。字节指纹一致时提示无变化，可写简短清单。存在变化时，继承稿用 `revision_review` 记录来源版本、前后指纹和复核清单，在受影响记录附 `recheck.status: "pending"` 及原因。原意见和因果链的实质状态保留。按清单逐项复核后再出报告。所有输出使用新路径。
 

@@ -11,24 +11,57 @@ BACKENDS = ("pymupdf", "fitz", "pdfplumber", "pypdf")
 DRAWING_CAPTION = re.compile(r"^(?:图\s*|fig(?:ure)?\.?\s*)(\d+[a-z]?(?:[-‐]\d+[a-z]?)?)\s*$", re.I)
 DRAWING_HEADER = re.compile(r"^(?:CN\s*\d+\s*[A-Z]\d?\s*)?(?:说\s*明\s*书\s*)?附\s*图"
                             r"(?:\s*\d+\s*/\s*\d+\s*页?)?$", re.I)
-CN_PAGE_HEADER = re.compile(r"^(?:CN\s*\d+\s*[A-Z]\d?\s*)?("
-                            r"权\s*利\s*要\s*求\s*书|说\s*明\s*书(?:\s*附\s*图)?)"
-                            r"\s*\d+\s*/\s*\d+\s*页?$", re.I)
-CN_FOLIO = re.compile(r"^\s*\d+\s*$")
-CN_PUBLICATION = re.compile(r"^CN\s*\d+\s*[A-Z]\d?$", re.I)
+CN_PUBLICATION = r"CN\s*\d+\s*[A-Z]\d?"
+CN_SECTION = r"权\s*利\s*要\s*求\s*书|说\s*明\s*书(?:\s*附\s*图)?"
+FRACTION = r"\d+\s*/\s*\d+\s*页?"
+CN_PAGE_HEADER = re.compile(rf"(?:{CN_PUBLICATION}\s*)?({CN_SECTION})\s*{FRACTION}", re.I)
+CN_PAGE_COUNT = re.compile(rf"(?:{CN_PUBLICATION}\s*)?{FRACTION}", re.I)
+PRINTED_LABEL = re.compile(r"\[\d{1,8}\]")
+
+
+def cn_page_order(lines, page):
+    """Move a CN page header out of the text stream when a page counter confirms it."""
+    trimmed = [normalize("NFKC", line).strip() for line in lines]
+    occupied = [i for i, line in enumerate(trimmed) if line]
+    margin = dict.fromkeys(occupied[:5] + occupied[-8:])
+    positions = {index: pos for pos, index in enumerate(occupied)}
+
+    def running_metadata(index):
+        return trimmed[index] == str(page) or re.fullmatch(CN_PUBLICATION, trimmed[index], re.I)
+
+    for index in margin:
+        match = CN_PAGE_HEADER.fullmatch(trimmed[index])
+        section = match[1] if match else trimmed[index]
+        start = end = index
+        if not match:
+            if not re.fullmatch(CN_SECTION, section):
+                continue
+            pos = positions[index] + 1
+            if pos == len(occupied) or not CN_PAGE_COUNT.fullmatch(trimmed[occupied[pos]]):
+                continue
+            end = occupied[pos]
+        while start and (not trimmed[start - 1] or running_metadata(start - 1)):
+            start -= 1
+        while end + 1 < len(lines) and (not trimmed[end + 1] or running_metadata(end + 1)):
+            end += 1
+        if trimmed and trimmed[-1] == str(page) and end < len(lines) - 1:
+            lines = lines[:-1]
+        return [section, *lines[:start], *lines[end + 1:]]
+    return lines
 
 
 def page_lines(text, page):
-    lines = text.splitlines()
-    for index in range(min(5, len(lines))):
-        match = CN_PAGE_HEADER.fullmatch(normalize("NFKC", lines[index]).strip())
-        if match:
-            lines[index] = match[1]
-            if index and CN_PUBLICATION.fullmatch(lines[index - 1].strip()):
-                lines.pop(index - 1)
-            if lines and CN_FOLIO.fullmatch(lines[-1]) and lines[-1].strip() == str(page):
-                lines.pop()
-            break
+    lines = []
+    for line in cn_page_order(text.splitlines(), page):
+        if lines and PRINTED_LABEL.fullmatch(normalize("NFKC", lines[-1]).strip()):
+            next_text = normalize("NFKC", line).strip()
+            if not next_text:
+                continue
+            if (not PRINTED_LABEL.match(next_text) and not re.fullmatch(CN_SECTION, next_text)
+                    and not DRAWING_CAPTION.fullmatch(next_text)):
+                lines[-1] += " " + line.lstrip()
+                continue
+        lines.append(line)
     return lines
 
 

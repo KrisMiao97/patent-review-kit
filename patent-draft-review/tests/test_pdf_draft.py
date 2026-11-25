@@ -140,3 +140,24 @@ class PDFDraftTests(unittest.TestCase):
         self.assertEqual(lines, ["说 明 书 附 图", "图 １", "图 2"])
         self.assertEqual(describe_page(7, lines),
                          {"page": 7, "figures": ["图1", "图2"], "drawing_hint": True})
+
+    def test_chinese_pdf_footer_order_and_standalone_printed_labels(self):
+        class ExtractedPDF:
+            pages = [
+                "摘要\n本申请涉及一种壳体。",
+                "1.一种壳体，包括盖板。\n2.根据权利要求1所述的壳体，设有锁扣。\n"
+                "权　利　要　求　书\n1/1 页\n2\nCN 123456789 A\n2\n",
+                "技术领域\n[0001]\n涉及一种壳体。\n[0002]\n\n1、盖板位于顶部。\n"
+                "[0003]\n[0004]锁扣位于侧部。\n说　明　书\n1/1 页\n3\nCN 123456789 A\n3",
+            ]
+
+        with patch("pdf_draft.read_pdf", return_value=ExtractedPDF()):
+            snapshot = extract(self.pdf)
+        self.assertEqual([claim["number"] for claim in snapshot["claims"]], [1, 2])
+        self.assertEqual(snapshot["claims"][1]["paths"], [[2, 1]])
+        self.assertTrue(all("CN 123456789 A" not in row["text"] for row in snapshot["paragraphs"]))
+        index = DraftIndex(snapshot)
+        self.assertIsNone(index.diagnose("设有锁扣", locations("权2，PDF 第 2 页")))
+        self.assertIsNone(index.diagnose("1、盖板位于顶部", locations("PDF 第 3 页 [0002]")))
+        self.assertIn("定位不符", index.diagnose("1、盖板位于顶部", locations("PDF 第 3 页 [0003]")))
+        self.assertIn("定位不符", index.diagnose("1、盖板位于顶部", locations("PDF 第 2 页 [0002]")))
