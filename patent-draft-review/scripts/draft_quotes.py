@@ -9,6 +9,8 @@ from extract_draft import check_digest, normalized
 
 CLAIM_LOCATION = re.compile(r"(?:(?<![A-Za-z])claims?\s*|权利要求(?:项)?\s*|权项\s*|权\s*)([0-9]+)", re.I)
 PARA_LOCATION = re.compile(r"(?:第\s*([0-9]+)\s*段|(?<![A-Za-z])para(?:graph)?\.?\s+([0-9]+))", re.I)
+PAGE_RANGE = r"([0-9]{1,8})(?:\s*[-–—至]\s*([0-9]{1,8}))?(?![0-9])"
+PAGE_LOCATION = re.compile(rf"(?:第\s*{PAGE_RANGE}\s*页|\b(?:PDF\s*|pages?\s+){PAGE_RANGE})", re.I)
 P_LOCATION = re.compile(
     r"(?<![A-Za-z0-9_])p\s*([0-9]+)(?![A-Za-z0-9_])"
     r"(?:\s*[-–—]\s*(?:p\s*)?([0-9]+)(?![A-Za-z0-9_])"
@@ -41,6 +43,8 @@ class Location:
     labels: tuple = ()
     claims: tuple = ()
     paragraph_errors: tuple = ()
+    pages: tuple = ()
+    page_errors: tuple = ()
 
     @property
     def explicit(self):
@@ -57,10 +61,19 @@ def locations(value):
             invalid.append(match[0].strip())
         else:
             paragraphs.extend(range(int(start), int(end) + 1))
+    pages, page_errors = [], []
+    for match in PAGE_LOCATION.finditer(text):
+        start = int(match[1] or match[3])
+        end = int(match[2] or match[4] or start)
+        if 0 < start <= end < start + MAX_PARAGRAPH_SPAN:
+            pages.extend(range(start, end + 1))
+        else:
+            page_errors.append(match[0])
     return Location(tuple(dict.fromkeys(paragraphs)),
                     tuple(dict.fromkeys(LABEL_LOCATION.findall(text))),
                     tuple(dict.fromkeys(int(m[1]) for m in CLAIM_LOCATION.finditer(text))),
-                    tuple(dict.fromkeys(invalid)))
+                    tuple(dict.fromkeys(invalid)),
+                    tuple(dict.fromkeys(pages)), tuple(dict.fromkeys(page_errors)))
 
 
 def quote_normalized(text):
@@ -101,7 +114,8 @@ def evidence_location(row):
     place = locations(row.get("location"))
     claim = normalized(as_text(row.get("claim")))
     numbers = (int(claim),) if re.fullmatch(r"[0-9]{1,6}", claim) else locations(claim).claims
-    return Location(place.paragraphs, place.labels, numbers or place.claims, place.paragraph_errors)
+    return Location(place.paragraphs, place.labels, numbers or place.claims, place.paragraph_errors,
+                    place.pages, place.page_errors)
 
 
 def review_quotes(review):
@@ -127,9 +141,13 @@ class DraftIndex:
         self.label_by_paragraph = {}
         self.labels = defaultdict(list)
         self.claims = defaultdict(list)
+        self.pages = {}
+        self.page_count = len(snapshot.get("pdf_pages", ()))
         for row in snapshot["paragraphs"]:
             number = row["paragraph"]
             self.text[number] = quote_normalized(row["text"])
+            if "page" in row:
+                self.pages[number] = row["page"]
             if "label" in row:
                 self.labels[row["label"]].append(number)
                 self.label_by_paragraph[number] = row["label"]
@@ -150,8 +168,10 @@ class DraftIndex:
     def describe(self, numbers, claim_numbers=()):
         known = sorted(set(numbers))
         parts = [f"权 {number}" for number in sorted(set(claim_numbers))]
-        parts.extend(f"第{number}段" + (f" [{self.label_by_paragraph[number]}]" if number in self.label_by_paragraph else "")
-                     for number in known)
+        for number in known:
+            page = f"PDF 第 {self.pages[number]} 页 · " if number in self.pages else ""
+            label = f" [{self.label_by_paragraph[number]}]" if number in self.label_by_paragraph else ""
+            parts.append(f"{page}第{number}段{label}")
         return "、".join(parts)
 
     def _locate_in_claims(self, quote, claim_numbers, allowed=None):
@@ -182,8 +202,17 @@ class DraftIndex:
         text = quote_normalized(quote)
         if not text:
             return "摘录为空，无法逐字校验"
+        page_scope = bool(self.page_count and place.pages)
+        if self.page_count and place.page_errors:
+            return "PDF 物理页码或范围无效（" + "、".join(place.page_errors) + "）"
+        if page_scope and any(not 1 <= page <= self.page_count for page in place.pages):
+            return f"PDF 物理页码越界，须在 1–{self.page_count} 页内"
         has_paragraph_scope = bool(place.paragraphs or place.labels)
         numbers = self.paragraph_numbers(place) if has_paragraph_scope else set()
+        if page_scope:
+            numbers = {number for number, page in self.pages.items()
+                       if page in place.pages and (not has_paragraph_scope or number in numbers)}
+            has_paragraph_scope = True
         if place.claims:
             scope = self._locate_in_claims(text, place.claims, numbers if has_paragraph_scope else None)
             if len(scope) == 1:
@@ -196,7 +225,8 @@ class DraftIndex:
             if len(hits) == 1:
                 return None
             if len(hits) > 1:
-                return "指定段号存在多处连续命中，定位待核（" + self.describe(hits) + "）"
+                scope = "指定位置" if page_scope else "指定段号"
+                return scope + "存在多处连续命中，定位待核（" + self.describe(hits) + "）"
             scoped_claims = self._locate_in_claims(text, self.claims, numbers)
             if len(scoped_claims) == 1:
                 return None
@@ -211,7 +241,7 @@ class DraftIndex:
             if not any(number in paragraphs for number in group):
                 paragraphs.extend(group)
         actual = self.describe(paragraphs, (number for number, _ in claim_hits))
-        if place.explicit:
+        if place.explicit or page_scope:
             return f"原文存在但定位不符（疑似位置标错），实际命中：{actual}"
         duplicate_claims = len(claim_hits) > 1
         if duplicate_claims or (len(paragraphs) > 1 and not (len(claim_hits) == 1

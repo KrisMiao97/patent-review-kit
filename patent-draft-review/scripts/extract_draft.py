@@ -1,4 +1,4 @@
-"""Extract a reviewable text snapshot from DOCX, Markdown or UTF-8 text."""
+"""Extract a reviewable text snapshot from DOCX, PDF, Markdown or UTF-8 text."""
 
 import argparse
 from collections import Counter, defaultdict
@@ -15,7 +15,7 @@ from zipfile import BadZipFile, ZipFile
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 STRICT_W = "{http://purl.oclc.org/ooxml/wordprocessingml/main}"
-DRAFT_EXTENSIONS = (".docx", ".md", ".txt")
+DRAFT_EXTENSIONS = (".docx", ".pdf", ".md", ".txt")
 PROJECTION = "visible-text-v1"
 DIGEST = re.compile(r"[a-fA-F0-9]{64}\Z")
 NUMBER = r"[0-9]{1,6}(?![0-9])"
@@ -84,7 +84,7 @@ def heading(text, *, legacy=False):
     return SECTIONS.get(key) or SECTIONS.get(key.replace(" ", ""))
 
 
-def mark_paragraphs(texts, *, legacy=False):
+def mark_paragraphs(texts, *, legacy=False, pages=None):
     section = "other"
     rows = []
     for number, (text, auto_numbered) in enumerate(texts, 1):
@@ -95,6 +95,8 @@ def mark_paragraphs(texts, *, legacy=False):
             row["label"] = label[1]
         if auto_numbered:
             row["auto_numbered"] = True
+        if pages is not None:
+            row["page"] = pages[number - 1]
         rows.append(row)
         if title_section:
             section = title_section
@@ -244,6 +246,9 @@ def parse_claims(paragraphs, warnings, *, legacy=False):
     for row in paragraphs:
         section = row["section"]
         in_claims = section == "claims"
+        if ("page" in row and section == "heading" and current is not None
+                and heading(row["text"], legacy=legacy) == "claims"):
+            continue
         if not in_claims:
             if legacy or explicit_zone or section != "other":
                 current = None
@@ -457,25 +462,63 @@ def derive(paragraphs, *, legacy=False):
     return claims, legends, warnings
 
 
-def extract(path):
+def extract(path, *, figures_dir=None, figure_pages=(), image_outputs=None):
+    if figures_dir is not None and image_outputs is None:
+        raise ValueError("导出附图需提供图像输出列表")
     extension = path.suffix.lower()
     if extension not in DRAFT_EXTENSIONS:
-        raise ValueError("原稿格式须为 .docx、.md 或 .txt")
+        raise ValueError("原稿格式须为 .docx、.pdf、.md 或 .txt")
     raw = path.read_bytes()
     if extension == ".docx":
         try:
             texts, warnings = word_text(raw)
         except (BadZipFile, ET.ParseError) as error:
             raise ValueError(f"无法解析 DOCX 正文：{error}") from error
-    else:
+    elif extension != ".pdf":
         texts, warnings = text_blocks(raw.decode("utf-8-sig")), []
-    paragraphs = mark_paragraphs(texts)
+    extra, pages = {}, None
+    if extension == ".pdf":
+        from pdf_draft import describe_page, page_lines, read_pdf
+
+        pdf = read_pdf(raw)
+        texts, pages, warnings, records = [], [], [], []
+        for number, content in enumerate(pdf.pages, 1):
+            lines = page_lines(content, number)
+            records.append(describe_page(number, lines))
+            blocks = list(text_blocks("\n".join(lines)))
+            texts.extend(blocks)
+            pages.extend([number] * len(blocks))
+            if not blocks:
+                warnings.append(warning("pdf_page_no_text", f"PDF 第 {number} 页未取得文字，请查看原页，必要时使用 OCR。"))
+        extra["pdf_pages"] = records
+        if figures_dir is not None:
+            selected = sorted(set(figure_pages)) if figure_pages else [
+                row["page"] for row in records if row["drawing_hint"]]
+            if any(not 1 <= number <= len(records) for number in selected):
+                raise ValueError(f"--figure-pages 须为 1–{len(records)} 的 PDF 物理页码")
+            if selected:
+                try:
+                    images = pdf.render(raw, selected)
+                except Exception as error:
+                    warnings.append(warning("pdf_drawing_export_unavailable",
+                                            f"附图页未导出：{error}。请从宿主 PDF 查看器逐图核读。"))
+                else:
+                    for row in records:
+                        number = row["page"]
+                        if number in images:
+                            destination = figures_dir / f"page-{number:03d}.png"
+                            row["image_file"] = str(destination)
+                            image_outputs.append((destination, images[number]))
+            else:
+                warnings.append(warning("pdf_drawing_pages_unidentified",
+                                        "未定位到附图页候选。请查原 PDF，并用 --figure-pages 指定要导出的物理页。"))
+    paragraphs = mark_paragraphs(texts, pages=pages)
     if not any(row["text"].strip() for row in paragraphs):
         warnings.append(warning("draft_empty", "正文没有可抽取文字，请核对源文件和文字层。"))
     claims, legends, parsed = derive(paragraphs)
     return {"schema_version": 1, "projection": PROJECTION, "source_file": path.name,
             "source_sha256": hashlib.sha256(raw).hexdigest(), "paragraphs": paragraphs,
-            "claims": claims, "figure_legend_candidates": legends, "parse_warnings": [*warnings, *parsed]}
+            "claims": claims, "figure_legend_candidates": legends, "parse_warnings": [*warnings, *parsed], **extra}
 
 
 def check_digest(value, path="source_sha256"):
@@ -501,8 +544,22 @@ def load_snapshot(path):
         if (not isinstance(row, dict) or type(row.get("paragraph")) is not int or row["paragraph"] != index
                 or not isinstance(row.get("text"), str) or type(row.get("auto_numbered", False)) is not bool):
             raise ValueError(f"snapshot.paragraphs[{index}] 的段号、文本或自动编号标记无效")
+    pages = None
+    if "pdf_pages" in snapshot:
+        pdf_pages = snapshot["pdf_pages"]
+        if (not isinstance(pdf_pages, list) or not pdf_pages
+                or any(not isinstance(row, dict) or type(row.get("page")) is not int or row["page"] != number
+                       or not isinstance(row.get("figures"), list)
+                       or not all(isinstance(figure, str) for figure in row["figures"])
+                       or type(row.get("drawing_hint")) is not bool
+                       or ("image_file" in row and not isinstance(row["image_file"], str))
+                       for number, row in enumerate(pdf_pages, 1))):
+            raise ValueError("snapshot.pdf_pages 必须按 PDF 物理页序记录连续页码与图号候选")
+        pages = [row.get("page") for row in paragraphs]
+        if any(type(page) is not int or not 1 <= page <= len(pdf_pages) for page in pages) or pages != sorted(pages):
+            raise ValueError("snapshot.paragraphs[].page 须按 PDF 物理页排序，并指向 snapshot.pdf_pages 中的页")
     texts = [(row["text"], row.get("auto_numbered", False)) for row in paragraphs]
-    current_paragraphs = mark_paragraphs(texts)
+    current_paragraphs = mark_paragraphs(texts, pages=pages)
     current_claims, current_legends, current_warnings = derive(current_paragraphs)
     cached = (snapshot.get("claims"), snapshot.get("figure_legend_candidates"))
     logged = snapshot.get("parse_warnings")
@@ -517,7 +574,7 @@ def load_snapshot(path):
         return snapshot
     # The visible-text projection did not change. Check the complete historical
     # cache before replacing only the fields derived from that projection.
-    if paragraphs != mark_paragraphs(texts, legacy=True):
+    if paragraphs != mark_paragraphs(texts, legacy=True, pages=pages):
         raise ValueError("snapshot.paragraphs 的章节或印刷段号与段落原文不一致")
     old_claims, old_legends, old_warnings = derive(paragraphs, legacy=True)
     if cached != (old_claims, old_legends):
@@ -536,7 +593,8 @@ def read_draft(path):
 def source_location(snapshot, paragraph):
     row = snapshot["paragraphs"][paragraph - 1]
     label = f' [{row["label"]}]' if "label" in row else ""
-    return f"第{paragraph}段{label}"
+    page = f'PDF 第 {row["page"]} 页 · ' if "page" in row else ""
+    return f"{page}第{paragraph}段{label}"
 
 
 def prefill(snapshot):
@@ -638,20 +696,34 @@ def write_outputs(*outputs):
 
 def main():
     parser = argparse.ArgumentParser(description="提取原稿正文、权项和附图标记候选")
-    parser.add_argument("source", type=Path, help="DOCX、Markdown 或 UTF-8 TXT 原稿")
+    parser.add_argument("source", type=Path, help="DOCX、PDF、Markdown 或 UTF-8 TXT 原稿")
     parser.add_argument("--snapshot", type=Path, required=True, help="新原稿快照 JSON")
     parser.add_argument("--prefill", type=Path, help="新 Schema 5 预填草稿 JSON")
+    parser.add_argument("--figures-dir", type=Path, help="将 PDF 附图页导出为 PNG 到指定目录")
+    parser.add_argument("--figure-pages", type=int, nargs="+", metavar="页码",
+                        help="导出指定的 PDF 物理页码（从 1 起，以空格分隔），省略时使用附图页候选")
     args = parser.parse_args()
     try:
-        snapshot = extract(args.source)
+        if args.figure_pages and args.figures_dir is None:
+            raise ValueError("--figure-pages 须与 --figures-dir 一起使用")
+        if args.figures_dir is not None and args.source.suffix.lower() != ".pdf":
+            raise ValueError("--figures-dir 仅支持 PDF 原件")
+        images = []
+        snapshot = extract(args.source, figures_dir=args.figures_dir, figure_pages=args.figure_pages or (),
+                           image_outputs=images)
         outputs = [(args.snapshot, json_bytes(snapshot))]
         if args.prefill:
             outputs.append((args.prefill, json_bytes(prefill(snapshot))))
-        write_outputs(*outputs)
+        if images:
+            args.figures_dir.mkdir(parents=True, exist_ok=True)
+        write_outputs(*outputs, *images)
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(2, f"提取失败：{error}\n")
     print(f'已提取 {len(snapshot["paragraphs"])} 段、{len(snapshot["claims"])} 条权项候选，'
           f'有 {len(snapshot["parse_warnings"])} 条解析提示。请回查原稿。')
+    for entry in snapshot["parse_warnings"]:
+        if entry["code"].startswith("pdf_"):
+            print(entry["message"])
 
 
 if __name__ == "__main__":

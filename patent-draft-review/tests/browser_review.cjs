@@ -4,7 +4,22 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
-const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const usage = 'Usage: node tests/browser_review.cjs report.html evidence-directory';
+if (process.argv.slice(2).includes('--help')) {
+  console.log(usage);
+  process.exit(0);
+}
+if (process.argv.length !== 4) {
+  console.error(usage);
+  process.exit(2);
+}
+let chromium;
+try {
+  ({chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright'));
+} catch (error) {
+  console.error('Playwright is unavailable. Set PLAYWRIGHT_MODULE to an installed Playwright module.', error.message);
+  process.exit(2);
+}
 const input = path.resolve(process.argv[2]);
 const destination = path.resolve(process.argv[3]);
 fs.mkdirSync(destination, {recursive:true});

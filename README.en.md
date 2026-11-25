@@ -56,4 +56,10 @@ Run from the repository root. The HTML renderer uses Python 3.10+ and its standa
 python patent-draft-review/scripts/render_review.py patent-draft-review/examples/seedling-box/review.json --output demo-local.html
 ```
 
-Current skill version is v0.6.3. See [requirements.txt](requirements.txt), the [Word export guide](patent-draft-review/references/word-output.md), and the [template schema](patent-draft-review/references/template-schema.md) for details.
+The current source version is v0.6.4. See [requirements.txt](requirements.txt) for Word export dependencies and the [template schema](patent-draft-review/references/template-schema.md) for PDF support and report fields.
+
+Build a WorkBuddy test package from the repository root. The command checks bundled documentation links and script paths.
+
+```sh
+python tools/package_workbuddy.py downloads/patent-draft-review-workbuddy-v0.6.4.zip
+```

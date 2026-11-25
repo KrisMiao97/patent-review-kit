@@ -227,31 +227,60 @@ def find_errors(data, sections=None):
     return list(dict.fromkeys(errors))
 
 
+def read_object(path):
+    try:
+        data = report.load_review(path)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{path.name} 第 {error.lineno} 行、第 {error.colno} 列不是有效 JSON：{error.msg}") from error
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{path.name}：{error}") from error
+    if not isinstance(data, dict):
+        raise ValueError(f"{path.name} 的顶层必须是 JSON 对象")
+    return data
+
+
+def merge_sections(base, patches):
+    """Apply complete top-level fields without rewriting earlier work on disk."""
+    for path in patches:
+        patch = read_object(path)
+        for field in ("schema_version", "source_sha256"):
+            if field in patch:
+                raise ValueError(f"{path.name}.{field} 由底稿提供，请从区块文件移除该字段")
+        base.update(patch)
+    return base
+
+
 def main():
     parser = argparse.ArgumentParser(description="创建 Schema 5 骨架或校验专利审核报告数据")
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser("init", help="生成待填骨架")
     init.add_argument("--output", type=Path, help="新 JSON 文件路径。省略时输出到标准输出")
+    merge = commands.add_parser("merge", help="将区块文件中的顶层字段依次合并到审稿草稿")
+    merge.add_argument("base", type=Path, help="预填草稿或待填骨架 JSON")
+    merge.add_argument("patches", type=Path, nargs="+", help="区块 JSON 对象，按顺序替换对应顶层字段")
+    merge.add_argument("--output", type=Path, required=True, help="合并后的新审稿草稿 JSON")
     validate = commands.add_parser("validate", help="校验整份或指定区块")
     validate.add_argument("input", type=Path, help="UTF-8 审稿记录 JSON")
     validate.add_argument("--section", choices=SECTIONS, action="append", help="只检查指定区块，可重复指定")
     sources = validate.add_mutually_exclusive_group()
-    sources.add_argument("--source", type=Path, help="以 DOCX、Markdown 或 TXT 核对摘录")
+    sources.add_argument("--source", type=Path, help="以 DOCX、PDF、Markdown 或 TXT 核对摘录")
     sources.add_argument("--snapshot", type=Path, help="以 extract_draft.py 的快照核对摘录")
     validate.add_argument("--quote-mode", choices=("error", "warn"), default="error",
                           help="原文错位或漂移的处理方式（默认 error）")
     args = parser.parse_args()
     try:
-        if args.command == "init":
-            data = report.validate(skeleton())
+        if args.command in ("init", "merge"):
+            data = (report.validate(skeleton()) if args.command == "init"
+                    else merge_sections(read_object(args.base), args.patches))
             content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
             if args.output is None:
                 sys.stdout.buffer.write(content.encode("utf-8"))
             else:
-                with args.output.open("xb") as stream:
-                    stream.write(content.encode("utf-8"))
+                from extract_draft import write_outputs
+
+                write_outputs((args.output, content.encode("utf-8")))
             return
-        data = report.load_review(args.input)
+        data = read_object(args.input)
         errors = find_errors(data, args.section)
         if args.source is not None or args.snapshot is not None:
             from draft_quotes import check_review_quotes

@@ -665,6 +665,8 @@ def load_review(path):
 
 
 def main():
+    from report_static import validate_report_html
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="UTF-8 审稿记录 JSON")
     parser.add_argument("--output", required=True, type=Path, help="离线 HTML 报告的新文件路径")
@@ -673,12 +675,13 @@ def main():
         data = validate(load_review(args.input))
         if args.output.suffix.lower() != ".html":
             raise ValueError("输出文件扩展名应为 .html")
-        content = render(data, args.output.parent, args.input.parent).encode("utf-8")
+        content = render(data, args.output.parent, args.input.parent)
+        validate_report_html(content, data)
         with args.output.open("xb") as output:
-            output.write(content)
+            output.write(content.encode("utf-8"))
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(2, f"无法生成报告：{error}\n")
-    print(f"已生成离线专利审核报告：{args.output}")
+    print(f"已生成离线专利审核报告：{args.output}（锚点、阅读入口和内嵌图片静态检查通过）")
 
 
 if __name__ == "__main__":

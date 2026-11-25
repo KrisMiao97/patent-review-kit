@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import render_review as r
+from report_static import validate_report_html
 
 
 class Document(HTMLParser):
@@ -42,6 +43,17 @@ class ReportTests(unittest.TestCase):
         doc = Document(self.render())
         self.assertEqual(len(doc.ids), len(set(doc.ids)))
         self.assertFalse(set(doc.links) - set(doc.ids))
+
+    def test_static_delivery_rejects_broken_links_and_truncated_images(self):
+        source = self.render()
+        validate_report_html(source, self.data)
+        broken = source.replace('id="edit-EX-01"', 'id="wrong-target"')
+        with self.assertRaisesRegex(ValueError, "HTML 链接的目标不存在：edit-EX-01"):
+            validate_report_html(broken, self.data)
+        payload = base64.b64encode(b"\x89PNG\r\n\x1a\n").decode("ascii")
+        corrupt = source.replace("</body>", f'<img src="data:image/png;base64,{payload}"></body>')
+        with self.assertRaisesRegex(ValueError, "内嵌 PNG/JPEG 数据无效"):
+            validate_report_html(corrupt, self.data)
 
     def test_zero_issue_sections_have_no_filter_links(self):
         doc = Document(self.render())
