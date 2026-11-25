@@ -70,6 +70,20 @@ def skeleton():
     }
 
 
+def prefill_placeholder():
+    """The exact temporary issue/action pair used by extraction, including v0.6.4."""
+    starter = skeleton()
+    issue, action = starter["issues"][0], starter["actions"][0]
+    action["next"] = "回原稿核对权项、技术问题及对应关系"
+    issue.update(title="核对原稿预填候选", summary="核对权项编号、路径以及技术因果的证据。",
+                 problem="机器抽取得到候选，需要逐项回原稿核对。")
+    issue["impact"].update(claim_target="待复核的独立权项", reason="权项编号和累计限定尚待复核。")
+    issue["originals"][0].update(location="原稿引文待定位", quote="原文摘录待核。")
+    issue["legal"]["reason"] = "尚未复核原文与适用法律依据。"
+    issue["edits"][0]["condition"] = "已明确原稿版本并核对原文。"
+    return issue, action
+
+
 def dependency_rows(data, field, fields, *, optional=False, choices=None):
     if optional and field not in data:
         return []
@@ -250,6 +264,46 @@ def merge_sections(base, patches):
     return base
 
 
+def finalize_prefill(base, candidate, snapshot_path):
+    from draft_quotes import DraftIndex, PLACEHOLDER, check_review_quotes, is_external, locations
+    from extract_draft import load_snapshot, normalized
+
+    placeholder, pending_action = prefill_placeholder()
+    if (not isinstance(base.get("draft_extract"), dict) or "source_sha256" not in base
+            or not any(row == placeholder for row, _ in report.rows(base, "issues"))):
+        raise ValueError("未识别到原始预填占位意见。请从原始预填稿合并，或人工清理后使用 validate")
+    verified = candidate.get("draft_extract")
+    if not isinstance(verified, dict) or verified.get("verified") is not True:
+        raise ValueError("请先对照原稿完成审查，再将 draft_extract.verified 标为 true")
+    if candidate.get("source_sha256") != base["source_sha256"]:
+        raise ValueError("定稿须沿用原始预填稿的原稿指纹")
+    candidate["issues"] = [row for row, _ in report.rows(candidate, "issues") if row != placeholder]
+    same_id = [row for row in candidate["issues"] if row.get("id") == placeholder["id"]]
+    if any(row.get("title") == placeholder["title"] for row in same_id):
+        raise ValueError("预填占位意见已被改写，请明确替换为正式意见或从意见区块删除")
+    candidate["actions"] = [row for row, _ in report.rows(candidate, "actions") if row != pending_action]
+
+    result = report.validate(candidate)
+    snapshot = load_snapshot(snapshot_path)
+    diagnostics, _ = check_review_quotes(result, snapshot)
+    index = DraftIndex(snapshot)
+    for chain in result["causal_review"]["chains"]:
+        if chain["status"] != "supported":
+            continue
+        for evidence in chain["evidence"]:
+            quote = evidence["quote"]
+            reason = None
+            if PLACEHOLDER.fullmatch(normalized(quote)):
+                reason = "有依据的因果链仍含未核原文占位"
+            elif evidence["kind"] == "document" and not is_external(evidence):
+                reason = index.diagnose(quote, locations(evidence["location"]))
+            if reason:
+                diagnostics.append(f'因果链 {chain["id"]} · {evidence["link"]}：{reason}')
+    if diagnostics:
+        raise ValueError("定稿引文回源失败：\n" + "\n".join(diagnostics))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description="创建 Schema 5 骨架或校验专利审核报告数据")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -259,6 +313,8 @@ def main():
     merge.add_argument("base", type=Path, help="预填草稿或待填骨架 JSON")
     merge.add_argument("patches", type=Path, nargs="+", help="区块 JSON 对象，按顺序替换对应顶层字段")
     merge.add_argument("--output", type=Path, required=True, help="合并后的新审稿草稿 JSON")
+    merge.add_argument("--finalize-prefill", type=Path, metavar="原稿快照.json",
+                       help="使用同版快照回源并清理原始预填占位，完整校验后写新文件")
     validate = commands.add_parser("validate", help="校验整份或指定区块")
     validate.add_argument("input", type=Path, help="UTF-8 审稿记录 JSON")
     validate.add_argument("--section", choices=SECTIONS, action="append", help="只检查指定区块，可重复指定")
@@ -270,8 +326,13 @@ def main():
     args = parser.parse_args()
     try:
         if args.command in ("init", "merge"):
-            data = (report.validate(skeleton()) if args.command == "init"
-                    else merge_sections(read_object(args.base), args.patches))
+            if args.command == "init":
+                data = report.validate(skeleton())
+            else:
+                base = read_object(args.base)
+                data = merge_sections(dict(base), args.patches)
+                if args.finalize_prefill:
+                    data = finalize_prefill(base, data, args.finalize_prefill)
             content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
             if args.output is None:
                 sys.stdout.buffer.write(content.encode("utf-8"))

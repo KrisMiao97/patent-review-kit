@@ -2,7 +2,7 @@
 name: patent-draft-review
 description: "审阅已有专利申请稿、返稿及公开或授权文本。按法域、程序与版本核对技术问题、方案和效果，审查权项、附图标号、关键工况及独权检索证据。输出可离线核证的审核报告，按需导出 Word 双版本。纯专利检索、纯文献翻译、从零撰写技术交底书不适用。"
 metadata:
-  version: "0.6.4"
+  version: "0.6.5"
 ---
 
 # 专利审稿
@@ -11,9 +11,9 @@ metadata:
 
 | 用户目的 | 本轮优先工作 |
 | --- | --- |
-| 常规审稿，例如「帮我审查这个专利」 | 审完指定文本的全部独权、引用关系、可读附图和关键技术效果。发现同日申请、另一授权文本或驳回等状态线索时在首页提示，继续审完原件能回答的问题。逐条意见给处理建议，外部文献核到足以支撑本轮判断的位置。 |
-| 产品上市或防侵权评估 | 先确认目标地区、拟比对产品、相关权利和现行权项。发现同日实用新型时单列其授权文本和状态。缺现行权项或产品特征时，标明对应待核结论。 |
-| 改稿或代理返稿复核 | 先核可编辑版本、原始记载、修改依据及上轮意见。普通措辞修改无需自动精读对比文献全文。 |
+| 自有稿首次完整审查，例如「帮我审查这个专利」 | 审完指定文本的全部独权、引用关系、可读附图和关键效果。按 [独权特征矩阵](references/commercial-review.md) 逐特征评估取证路径、替代方案和改权依据。把会改变决策的发现写入主报告，完整矩阵随 Markdown 交付。 |
+| 产品上市或竞品风险评估 | 先确认目标地区、我方产品型号、相关权利和对方现行权项。发现同日实用新型时单列授权文本和状态。按独权特征矩阵逐项记录我方产品对应关系及证据。产品资料不足时标为待核。 |
+| 改稿或代理返稿复核 | 先核可编辑版本、原始记载、修改依据及上轮意见。沿用能与当期原文对应的旧矩阵，重评实质变化的特征和配合。普通措辞修改按原文确认后更新必要位置。 |
 | 创造性评价或无效理由评估 | 核读支撑判断所需的对比文献原文，记录逐特征位置、区别、效果和结合依据。只取得摘要时标为「部分核查」。 |
 
 分别记录法律状态核证和指定文本审查。第三方数据库单条事件只作预警，继续处理可核事项。结合用户目的及会改变结论的证据缺口确定核读深度。
@@ -23,11 +23,12 @@ metadata:
 ## 主流程与按需阅读
 
 1. **锁定立场、法域、程序和版本。** 按 [审稿与证据](references/review-method.md) 确定审阅范围。申请人审稿侧重修改决策，使用方审阅第三方专利侧重保护范围、产品对应和证据风险。公开文本与现行权项分别核定，外国案件先查所属法域官方来源。收集交底、权利要求、说明书、附图、摘要、申请信息和检索材料。材料不齐时继续审可核部分，并记录缺口。
-2. **还原实际方案与权项原文。** 交代部件位置、动作条件、运动和配合。逐项保留权项原句、引用和累计限定，择一引用分路径。先用 `extract_draft.py` 取得段号、指纹和权项候选，按原稿处理 `parse_warnings`。另行关联说明书解释及研发确认。复用其他专利 Skill 的引文、条件或审查记录时，按 [证据交接](references/evidence-handoff.md) 校验既已采纳的记录、当前记录和原件指纹，将待回查项关联本地意见或权项，复核后再采纳。
+2. **还原实际方案与权项原文。** 交代部件位置、动作条件、运动和配合。逐项保留权项原句、引用和累计限定，择一引用分路径。先用 `extract_draft.py` 提取，再按 [事实预检](references/technical-review.md#事实预检) 读同次生成的 `review-clues.json`。对照原件核实其事实、法域和实质影响，确认后才写入 `issues[]`。复用其他专利 Skill 的引文、条件或审查记录时，按 [证据交接](references/evidence-handoff.md) 校验既已采纳的记录、当前记录和原件指纹，将待回查项关联本地意见或权项，复核后再采纳。
 3. **先核因果，再核全稿与独权检索。**
    - 功能性审稿必读 [技术因果必查](references/causal-review.md)。润色或改写前，按原文列全独权和技术问题，交叉核对权项速览、独权检索及因果记录。检查问题及原因、方案如何作用、效果及成立条件，并执行[输入信息、方案选型与效果精度](references/causal-review.md#输入信息方案选型与效果精度)反查。已有权项记录须审，关键依据缺失或矛盾时列高优先级意见并在首页提示。
    - 涉及附图、尺寸或控制条件时读 [图文与工况核对](references/technical-review.md)。实际打开可读图件，按 [逐图编号与影响分级](references/technical-review.md#逐图编号与影响分级) 建清单，记录页码、可见关系及未核原因，逐引注核对并反查说明书。分别记录实际看图和完成标号核对。阈值、动作切换、故障及例外列工况表，核对区间、端点、初始状态和分支。
    - 每项独权都登记检索状态，未执行时写明原因。可用来源包括授权的智慧芽工具、公开原文和用户给定文献。当前未能使用智慧芽 MCP 且任一独权的新颖性或创造性为 `not_run` 或 `partial`（如仅拟检索计划、公开网页粗检或仅比对给定文献），或用户要求补充现有技术核查而缺少专利库工具权限时，必读 [可选工具提示](references/optional-tools.md)，按工具状态决定聊天提示。标记新颖性或创造性「已核查」前，按 [逐特征现有技术证据](references/search-evidence.md) 登记权项全部特征及配合条件，逐文献方案记录证据。新颖性按单篇核对完整组合。创造性写起点、区别、效果、实际技术问题及结合依据。Schema 1–5 的已核查记录执行同一规则，证据缺失的旧记录须补证或据实改为部分核查。
+   - 按场景编制 `{案号}_独权特征矩阵.md`，沿用当期检索特征清单。未做检索时从原文拆一次并标「未执行」。分别核对原始说明书支持、现有技术披露和实物举证。改权前核对具体替代方案、核心效果、原始支持和拟改后区别。
 4. **逐条记录影响、证据、判断和改法。** 按 [附图编号和意见优先级](references/template-schema.md#附图编号和意见优先级) 判断权项与核心效果影响再定优先级。有线和无线等条件可共存时，只列实际需要澄清的范围。已明确披露的功能视其原文依据记录。摘要说明核查事项和影响，正文给可复核的原文、关联图证、法律判断及建议。候选文字前标明适用阶段，再写落点、操作、采纳条件和同步位置。涉及范围取舍时读 [三档改法与组合依据](references/amendment-options.md)，核查候选全文、累计引用、逐特征出处、组合关系、取舍及冲突。证据不足时记录缺口。待核事项、处理进度和法律判断分别记录。
 5. **编制、生成并验收交付。** 按 [报告输出](references/report-output.md) 和 [Schema 字段索引](references/template-schema.md) 编制 Schema 5；仍可读取既有 Schema 1–4。默认使用 `extract_draft.py --prefill`，缺可抽取材料时用 `schema_helper.py init`。按需合并区块并用 `validate --section` 就地排错，再核对整份数据与原文。模型集中写证据和判断。校验失败时按字段级报错修复，无法定位原因时才读对应局部源码。禁止在日常审稿前通读 `render_review.py` 等大型生成器源码。
    - 日常按 [报告验收](references/report-output.md#交付验收) 做 Python 校验及原文回查。生成器检查离线内嵌图、锚点和关键阅读入口。专利原始附图仍须逐图核读。默认跳过报告的九视口、全页截图、打印 PDF 和禁用 JS 回归。
@@ -43,8 +44,10 @@ metadata:
 ```text
 python scripts/extract_draft.py 原稿.docx --snapshot 原稿快照.json --prefill review.json
 python scripts/extract_draft.py 公开文本.pdf --snapshot 原稿快照.json --prefill review.json --figures-dir figures
+python scripts/review_clues.py 原稿快照.json review-clues.json
 python scripts/schema_helper.py init --output 空白骨架.json
 python scripts/schema_helper.py merge review.json 审稿区块.json --output 审核数据.json
+python scripts/schema_helper.py merge review.json 已核区块.json --finalize-prefill 原稿快照.json --output 正式审核数据.json
 python scripts/schema_helper.py validate 审核数据.json --section causal_review --section figure_audit
 python scripts/schema_helper.py validate 审核数据.json --snapshot 原稿快照.json
 python scripts/render_review.py 审核数据.json --output 专利审核报告.html

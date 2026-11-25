@@ -179,7 +179,7 @@ def word_text(raw):
     return texts, warnings
 
 
-def references(body):
+def references(body, *, overlong_ranges=None):
     """Return confirmed type, named reference candidates, explicit branches and ambiguity."""
     body = normalize("NFKC", body).strip()
     if not body:
@@ -200,6 +200,8 @@ def references(body):
         operator, current = link[1].lower(), int(link[2])
         if operator in RANGES:
             if not previous < current <= previous + MAX_PATHS:
+                if overlong_ranges is not None and current > previous + MAX_PATHS:
+                    overlong_ranges.append([previous, current])
                 return "dependent", list(dict.fromkeys([*targets, current])), [], "引用范围倒置或超出可展开数量。"
             targets.extend(range(previous + 1, current + 1))
         else:
@@ -600,27 +602,21 @@ def source_location(snapshot, paragraph):
 def prefill(snapshot):
     from render_review import validate
     from review_common import MAX_ROWS, MAX_TEXT
-    from schema_helper import skeleton
+    from schema_helper import prefill_placeholder, skeleton
 
     data = skeleton()
     digest, source = snapshot["source_sha256"], snapshot["source_file"]
     data["source_sha256"] = digest
     data["version"] = f"待核原稿：{source}"
     data["conclusion"] = "已生成原稿提取候选。权项、技术因果、图文和现有技术仍需核查。"
-    data["draft_extract"] = {"source_file": source, "verified": False, "parse_warnings": list(snapshot["parse_warnings"])}
+    data["draft_extract"] = {"source_file": source, "verified": False, "parse_warnings": []}
     pending = "已取得原稿，待回查"
     for row in data["coverage"]:
         row["note"] = pending
     for gap in data["gaps"]:
         gap["note"] = pending
-    data["actions"][0]["next"] = "回原稿核对权项、技术问题及对应关系"
-    issue = data["issues"][0]
-    issue.update(title="核对原稿预填候选", summary="核对权项编号、路径以及技术因果的证据。",
-                 problem="机器抽取得到候选，需要逐项回原稿核对。")
-    issue["impact"].update(claim_target="待复核的独立权项", reason="权项编号和累计限定尚待复核。")
-    issue["originals"][0].update(location="原稿引文待定位", quote="原文摘录待核。")
-    issue["legal"]["reason"] = "尚未复核原文与适用法律依据。"
-    issue["edits"][0]["condition"] = "已明确原稿版本并核对原文。"
+    issue, action = prefill_placeholder()
+    data["issues"], data["actions"] = [issue], [action]
     causal = data["causal_review"]
     causal["scope"] = f"已提取 {source} 的正文候选，技术因果待核。"
     problem = causal["problems"][0]
@@ -699,6 +695,7 @@ def main():
     parser.add_argument("source", type=Path, help="DOCX、PDF、Markdown 或 UTF-8 TXT 原稿")
     parser.add_argument("--snapshot", type=Path, required=True, help="新原稿快照 JSON")
     parser.add_argument("--prefill", type=Path, help="新 Schema 5 预填草稿 JSON")
+    parser.add_argument("--clues", type=Path, help="新事实线索 JSON，预填时默认在其目录生成 review-clues.json")
     parser.add_argument("--figures-dir", type=Path, help="将 PDF 附图页导出为 PNG 到指定目录")
     parser.add_argument("--figure-pages", type=int, nargs="+", metavar="页码",
                         help="导出指定的 PDF 物理页码（从 1 起，以空格分隔），省略时使用附图页候选")
@@ -711,16 +708,27 @@ def main():
         images = []
         snapshot = extract(args.source, figures_dir=args.figures_dir, figure_pages=args.figure_pages or (),
                            image_outputs=images)
-        outputs = [(args.snapshot, json_bytes(snapshot))]
+        snapshot_bytes = json_bytes(snapshot)
+        outputs = [(args.snapshot, snapshot_bytes)]
+        clues_path = args.clues
         if args.prefill:
             outputs.append((args.prefill, json_bytes(prefill(snapshot))))
+            clues_path = clues_path or args.prefill.with_name("review-clues.json")
+        if clues_path:
+            from review_clues import build_clues
+
+            outputs.append((clues_path, json_bytes(build_clues(snapshot, snapshot_bytes))))
         if images:
             args.figures_dir.mkdir(parents=True, exist_ok=True)
         write_outputs(*outputs, *images)
+    except FileExistsError as error:
+        parser.exit(2, f"提取失败：{error}。请使用新目录或指定不同的输出文件名。\n")
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(2, f"提取失败：{error}\n")
     print(f'已提取 {len(snapshot["paragraphs"])} 段、{len(snapshot["claims"])} 条权项候选，'
           f'有 {len(snapshot["parse_warnings"])} 条解析提示。请回查原稿。')
+    if clues_path:
+        print(f"事实线索：{clues_path}")
     for entry in snapshot["parse_warnings"]:
         if entry["code"].startswith("pdf_"):
             print(entry["message"])
