@@ -56,10 +56,10 @@ npx skills add https://github.com/KrisMiao97/patent-review-kit --skill patent-dr
 python patent-draft-review/scripts/render_review.py patent-draft-review/examples/seedling-box/review.json --output demo-local.html
 ```
 
-当前源码版本为 v0.6.4。Word 依赖见 [requirements.txt](requirements.txt)，PDF 支持和报告字段见[模板数据说明](patent-draft-review/references/template-schema.md)。
+当前源码版本为 v0.6.6。此版本提供本地构建的 WorkBuddy 测试包。Word 依赖见 [requirements.txt](requirements.txt)，PDF 支持和报告字段见[模板数据说明](patent-draft-review/references/template-schema.md)。
 
 在仓库根目录构建 WorkBuddy 测试包。命令会检查包内文档引用及脚本路径。
 
 ```sh
-python tools/package_workbuddy.py downloads/patent-draft-review-workbuddy-v0.6.4.zip
+python tools/package_workbuddy.py downloads/patent-draft-review-workbuddy-v0.6.6.zip
 ```
