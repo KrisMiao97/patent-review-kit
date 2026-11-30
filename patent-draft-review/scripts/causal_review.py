@@ -2,6 +2,7 @@
 import html
 import re
 
+CAUSAL_TITLE = "技术因果核查"
 STATUS = {"supported": "因果对应有依据", "partial": "部分有依据", "gap": "关键依据缺失", "contradicted": "现有证据存在矛盾"}
 LINKS = {"problem": "问题及原因", "mechanism": "结构与作用过程", "effect": "效果及成立条件"}
 KINDS = {"document": "原文事实", "inference": "工程推断", "test": "测试结果", "assumption": "待验证假设"}
@@ -87,7 +88,7 @@ def validate_claim_coverage(data, targets):
         raise ValueError(f"因果核查未覆盖权项速览或独权检索清单中的全部独立权利要求：{names}")
 
 
-def validate_causal(data):
+def validate_causal(data, *, diagnose=None):
     review = data.get("causal_review")
     if review is None and data.get("schema_version", 1) < 4:
         return
@@ -107,7 +108,10 @@ def validate_causal(data):
     target_keys = [(t["claim"], t["path"]) for t in targets.values()]
     if len(target_keys) != len(set(target_keys)):
         raise ValueError("因果核查的权项及路径不得重复")
-    validate_claim_coverage(data, targets)
+    if diagnose is None:
+        validate_claim_coverage(data, targets)
+    else:
+        diagnose("causal_review.targets", validate_claim_coverage, data, targets)
     issues = {x["id"]: x for x in data["issues"]}
     chains = inventory(review.get("chains"), "causal_review.chains",
                        ("target_id", "problem_id", "scenario", "failure", "cause", "features",
@@ -169,18 +173,15 @@ def causal_overview(data):
     incomplete = [r for r in review["chains"] if r["status"] != "supported"]
     if not incomplete:
         return ('<div id="causal-overview" class="causal-alert"><b>已逐项记录技术因果依据</b>'
-                '<p>判断仅适用于所列权项、工况与效果，不代表已经实测、可以授权或其他审核项目通过。'
-                '<a href="#causal-review">核对依据与条件</a></p></div>')
-    items = ''.join('<li><a href="#' + anchor(r["id"]) + '">' + esc(r["id"]) + '</a> · '
-                    + ('关键：' if r["critical"] else '') + '；'.join(esc(x) for x in r["gaps"]) + '</li>' for r in incomplete)
+                '<p>判断仅适用于所列权项、工况与效果，不代表已经实测、可以授权或其他审核项目通过。</p></div>')
     return ('<div id="causal-overview" class="causal-alert"><b>技术因果对应尚未成立或仍有缺口</b>'
-            '<p>以下依据缺口需要先明确，不能仅通过补全结构文字或缩小效果表述认定问题已解决。</p><ul>' + items + '</ul></div>')
+            '<p>具体缺口见各条意见的证据抽屉。补全结构文字或缩小效果表述后，仍须核对依据是否足以支持结论。</p></div>')
 
 
-def causal_section(data):
+def causal_records(data):
     review = data.get("causal_review")
     if not review or review["applicability"] != "functional":
-        return ""
+        return []
     targets = {x["id"]: x for x in review["targets"]}
     problems = {x["id"]: x for x in review["problems"]}
     cards = []
@@ -189,18 +190,21 @@ def causal_section(data):
               ("effect", "能够支持的效果"), ("limits", "成立条件及边界"), ("countercheck", "反向核查与相反证据"))
     for row in review["chains"]:
         target, problem = targets[row["target_id"]], problems[row["problem_id"]]
+        status = STATUS[row["status"]]
         body = ''.join('<dt>' + label + '</dt><dd>' + esc(row[key]) + '</dd>' for key, label in labels)
         evidence = ''.join('<li><b>' + LINKS[x["link"]] + ' · ' + KINDS[x["kind"]] + '</b><p>'
                            + esc(x["location"]) + '</p><blockquote>' + esc(x["quote"]) + '</blockquote><p>'
                            + esc(x["reason"]) + '</p></li>' for x in row["evidence"])
+        evidence = '<h4>分环节依据</h4><ol>' + evidence + '</ol>'
         gaps = ''.join('<li>' + esc(g) + '</li>' for g in row["gaps"])
         links = ' '.join('<a href="#issue-' + esc(i) + '">' + esc(i) + '</a>' for i in row["issues"])
-        cards.append('<article class="causal-chain" id="' + anchor(row["id"]) + '" tabindex="-1"><h3>'
-                     + esc(row["id"]) + ' · ' + STATUS[row["status"]] + '</h3><p><b>' + esc(target["claim"])
-                     + '</b> · ' + esc(target["path"]) + '</p><p><b>所回应的问题：</b>' + esc(problem["statement"])
-                     + '</p><p class="reading-note">问题出处：' + esc(problem["location"]) + '</p><dl class="causal-facts">'
-                     + body + '</dl><h4>分环节依据</h4><ol>' + evidence + '</ol><h4>缺口与下一步</h4>'
-                     + ('<ul>' + gaps + '</ul>' if gaps else '<p>本行未记录未决缺口；仍限于上述条件。</p>')
-                     + '<p>' + esc(row["next_action"]) + '</p><p>' + links + '</p></article>')
-    return ('<section id="causal-review" class="panel" aria-labelledby="causal-review-title"><h2 id="causal-review-title">'
-            '技术问题、方案与效果</h2><p>' + esc(review["scope"]) + '</p>' + ''.join(cards) + '</section>')
+        gaps = '<ul>' + gaps + '</ul>' if gaps else '<p>本行未记录未决缺口；仍限于上述条件。</p>'
+        critical = " · 关键缺口" if row["critical"] else ""
+        card = (f'<article class="causal-chain" id="{anchor(row["id"])}" tabindex="-1">'
+                f'<h3>{esc(row["id"])} · {status}{critical}</h3><p><b>{esc(target["claim"])}</b> · {esc(target["path"])}</p>'
+                f'<p><b>所回应的问题：</b>{esc(problem["statement"])}</p>'
+                f'<p class="reading-note">问题出处：{esc(problem["location"])}</p>'
+                f'<dl class="causal-facts">{body}</dl>{evidence}<h4>缺口与下一步</h4>'
+                f'{gaps}<p>{esc(row["next_action"])}</p><p>{links}</p></article>')
+        cards.append((row, card))
+    return cards

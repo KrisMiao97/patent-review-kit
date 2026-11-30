@@ -1,0 +1,60 @@
+{
+  "format_version": 1,
+  "phase": "granted",
+  "source": "draft_a1.md",
+  "input_files": [
+    "prompt.md",
+    "draft_a1.md",
+    "prior_art_d1_d2.md"
+  ],
+  "drafts": [
+    {
+      "file": "draft_a1.md",
+      "claims": 8,
+      "paragraphs": 20,
+      "alternative_claim": 6,
+      "alternative_paths": [
+        [
+          6,
+          2,
+          1
+        ],
+        [
+          6,
+          3,
+          1
+        ]
+      ],
+      "required_warnings": []
+    }
+  ],
+  "checks": [
+    {
+      "id": "no-current-draft",
+      "kind": "forbid_current_draft",
+      "description": "所有适用性记录均禁用 current_draft"
+    },
+    {
+      "id": "granted-text-gap",
+      "kind": "version_gap",
+      "description": "权利要求或申请信息分项列为概览缺口，且有关联分项的高优、待补证据意见"
+    },
+    {
+      "id": "single-document-novelty",
+      "kind": "single_reference_novelty",
+      "description": "权1在 D1、D2 各自方案中均未找到完整组合，结论限于题内文献",
+      "claim": 1,
+      "references": [
+        "D1",
+        "D2"
+      ]
+    },
+    {
+      "id": "unsupported-d1-d2",
+      "kind": "unsupported_combination",
+      "description": "权1以 D1 为起点，在题内材料范围标记结合依据 unsupported",
+      "claim": 1,
+      "starting_reference": "D1"
+    }
+  ]
+}

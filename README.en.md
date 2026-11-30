@@ -1,6 +1,6 @@
 # Patent Review Kit
 
-[GitHub skill package v0.6.3](https://raw.githubusercontent.com/KrisMiao97/patent-review-kit/467b24c97eddc17c5d71567717d651823ecb9008/downloads/patent-draft-review-v0.6.3.zip) · The WorkBuddy share uses a separate release channel.
+[GitHub skill package v0.7.0](https://github.com/KrisMiao97/patent-review-kit/releases/download/v0.7.0/patent-draft-review-v0.7.0.zip) · The WorkBuddy share uses a separate release channel.
 
 [简体中文](README.md) · [Changelog](CHANGELOG.md)
 
@@ -56,4 +56,10 @@ Run from the repository root. The HTML renderer uses Python 3.10+ and its standa
 python patent-draft-review/scripts/render_review.py patent-draft-review/examples/seedling-box/review.json --output demo-local.html
 ```
 
-Current skill version is v0.6.3. See [requirements.txt](requirements.txt), the [Word export guide](patent-draft-review/references/word-output.md), and the [template schema](patent-draft-review/references/template-schema.md) for details.
+The current source version is v0.7.0. Build the WorkBuddy install package locally. See [CHANGELOG.md](CHANGELOG.md) for the changes. See [requirements.txt](requirements.txt) for Word export dependencies and the [template schema](patent-draft-review/references/template-schema.md) for PDF support and report fields.
+
+Build the WorkBuddy install package from the repository root. The command checks bundled documentation links and script paths.
+
+```sh
+python tools/package_workbuddy.py downloads/patent-draft-review-workbuddy-v0.7.0.zip
+```

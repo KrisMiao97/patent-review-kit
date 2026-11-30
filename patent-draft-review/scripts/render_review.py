@@ -1,16 +1,28 @@
 """Validate a patent review record and render a self-contained HTML report."""
 
 import argparse
-import html
 import json
 import re
 from collections import Counter
 from pathlib import Path
 from string import Template
-from unicodedata import normalize
 from urllib.parse import quote, urlsplit
-from causal_review import validate_causal, causal_overview, causal_section
+from amendment_review import (
+    amendment_anchor, amendment_section, typed_sources, validate_amendments,
+    validate_cross_guidance,
+)
+from causal_review import CAUSAL_TITLE, anchor, causal_overview, causal_records, legacy_claim_type, validate_causal
+from report_guide import claim_texts, drawing_records, feature_record, figure_ids, guide_and_gallery
 from figure_priority_review import validate_figure_priority
+from review_common import (
+    APPLICABILITY, ISSUE_ID, MAX_ROWS, MAX_TEXT, SUPPORT, check_links, chip, e, icon,
+    edit_scope, issue_link, issue_links, issue_rows, paragraphs, reading_text,
+    record, require_unique, rows, section, source_links, table, text_cell,
+)
+from search_evidence_review import (
+    require_checked_comparison, search_evidence_details, validate_comparison,
+    validate_inventiveness, validate_search_evidence,
+)
 
 
 SECTIONS = {
@@ -25,23 +37,20 @@ VISUAL = {
     "seen": "图示可见", "text_only": "仅正文有记载", "unclear": "已看图但无法确认",
     "unread": "附图未核读", "missing": "附图缺失", "na": "不适用",
 }
-SUPPORT = {
-    "supported": "有依据", "partial": "部分有依据", "gap": "依据有缺口",
-    "unverified": "待核验", "na": "不适用",
-}
 SEARCH = {"reviewed": "已核查", "partial": "部分核查", "not_run": "未执行"}
+SEARCH_COLUMNS = (("novelty", "新颖性"), ("inventiveness", "创造性"))
+FINAL_REPLY_REMINDER = ("[FINAL-REPLY REMINDER] 检测到未完成检索，聊天最终回复请按 "
+                        "references/optional-tools.md 输出 ### 交付 与智慧芽 MCP 补检区块。")
+CLAIM_LABEL = re.compile(r"权\s*([0-9]+)")
+CLAIM_HEAD = re.compile(r"^\s*权\s*([0-9]+)")
+CLAIM_LOCATION = re.compile(CLAIM_HEAD.pattern + r"(?=$|[\s:：、，,；;。（(【\[]|第|中|的)")
+CLAIM_LIST_CONTINUATION = re.compile(r"^(?:[-–—~～/／]|(?:(?:以及|及|和|与|或|至|到)\s*)?(?:权(?:利要求)?\s*)?[0-9])")
 ISSUE = {"pending": "待确认", "adopted": "已采纳", "rejected": "未采纳", "resolved": "已解决"}
 PRIORITY = {"high": "高优先级", "medium": "中优先级", "low": "低优先级"}
 PHASES = ("before_filing", "pending", "granted", "unknown")
 CONFIRMATION = {
     "technical": "待研发确认", "evidence": "待补证据", "search": "待检索比对",
     "writing": "文稿校订", "decision": "待决定", "none": "无待核事项",
-}
-APPLICABILITY = {
-    "current_draft": "当前稿件可考虑",
-    "review": "本轮可做的核查",
-    "future_draft": "后续新稿参考",
-    "procedure_check": "先核对适用程序",
 }
 GAP_STATUSES = ("missing", "partial", "unread")
 ASSESSMENT = {
@@ -52,28 +61,8 @@ ASSESSMENT = {
     "legacy": "待补核",
 }
 DELIVERY = {"ready": "已交付", "pending": "待交付", "not_requested": "本轮未要求", "unavailable": "暂无法交付"}
-LABELS = {
-    "reviewed": "good", "partial": "warn", "missing": "warn", "unread": "warn",
-    "seen": "good", "unclear": "warn", "supported": "good", "gap": "warn",
-    "unverified": "warn", "pending": "warn", "resolved": "good", "ready": "good",
-    "high": "danger", "medium": "warn", "unavailable": "warn", "risk": "warn",
-    "insufficient": "warn", "legacy": "warn",
-}
 TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "review-report.html"
-ISSUE_ID = re.compile(r"[A-Za-z][A-Za-z0-9._-]{0,47}\Z")
 MAX_INPUT = 2 * 1024 * 1024
-MAX_ROWS = 2000
-MAX_TEXT = 4000
-AMENDMENT_TIERS = {"clarify": "保守澄清", "balanced": "平衡限定", "fallback": "收窄后备"}
-BASIS_STATUS = {key: SUPPORT[key] for key in ("supported", "partial", "gap", "unverified")}
-SOURCE_KIND = {"description": "说明书", "drawing": "附图", "claim": "权利要求"}
-CANDIDATE_KIND = {"dependent_claim": "完整从属项", "independent_claim": "完整独立项", "wording": "局部措辞"}
-COMPLETENESS = {"complete": "已核对完整文字", "pending": "文字完整性待核"}
-SCOPE_EFFECT = {"unchanged": "未发现实质增减", "narrowed": "收窄", "broadened": "扩大", "uncertain": "范围变化待核"}
-COMBINATION_MODE = {"same_embodiment": "同一实施例", "explicit_combination": "跨实施例有组合指引", "unresolved": "实施例关系待核"}
-CLAIM_ACTION = {"retain": "保留", "replace": "替换", "add": "新增", "remove": "删除"}
-
-
 def unique_fields(pairs):
     fields = {}
     for key, value in pairs:
@@ -81,37 +70,6 @@ def unique_fields(pairs):
             raise ValueError(f"JSON 字段重复：{key}")
         fields[key] = value
     return fields
-
-
-def record(value, path, fields=(), choices=None):
-    if not isinstance(value, dict):
-        raise ValueError(f"{path} 必须是对象")
-    for field in fields:
-        item = value.get(field)
-        if not isinstance(item, str) or not item.strip() or len(item) > MAX_TEXT:
-            raise ValueError(f"{path}.{field} 必须是 1–{MAX_TEXT} 字的非空文本")
-    for field, options in (choices or {}).items():
-        item = value.get(field)
-        if not isinstance(item, str) or item not in options:
-            raise ValueError(f"{path}.{field} 无效，可选 {', '.join(options)}")
-    return value
-
-
-def rows(data, field):
-    value = data.get(field)
-    if not isinstance(value, list) or len(value) > MAX_ROWS:
-        raise ValueError(f"{field} 必须是最多含 {MAX_ROWS} 行的数组")
-    return ((item, f"{field}[{index}]") for index, item in enumerate(value, 1))
-
-
-def issue_rows(issue, field, path, fields, required=True):
-    value = issue.get(field)
-    if not isinstance(value, list) or len(value) > MAX_ROWS or (required and not value):
-        minimum = 1 if required else 0
-        raise ValueError(f"{path}.{field} 必须包含 {minimum}–{MAX_ROWS} 条记录")
-    for index, item in enumerate(value, 1):
-        item_path = f"{path}.{field}[{index}]"
-        yield record(item, item_path, fields), item_path
 
 
 def validate_source_url(url, path):
@@ -156,27 +114,15 @@ def legacy_issue(issue, path):
     }
 
 
-def require_unique(values, field):
-    if len(set(values)) != len(values):
-        raise ValueError(f"{field} 不得重复")
-
-
-def check_links(item, path, issue_ids):
-    links = item.get("issues")
-    if not isinstance(links, list) or len(links) > MAX_ROWS:
-        raise ValueError(f"{path}.issues 必须是意见编号数组")
-    if any(not isinstance(link, str) or link not in issue_ids for link in links):
-        raise ValueError(f"{path}.issues 含未定义的意见编号")
-    require_unique(links, f"{path}.issues")
-
-
 def validate_overview(data, issues):
     pending = {item["id"] for item in issues if item["status"] == "pending"}
     actions = list(rows(data, "actions"))
-    if len(actions) > 4 or (pending and not actions):
-        raise ValueError("actions 最多列 4 项，有待确认意见时至少列 1 项")
+    if len(actions) > 5 or (pending and not actions):
+        raise ValueError("actions 最多列 5 项，有待确认意见时至少列 1 项")
     for item, path in actions:
         record(item, path, ("issue", "impact", "role", "next"))
+        if "compact_next" in item:
+            short_text(item, path, "compact_next", 64)
         if item["issue"] not in pending:
             raise ValueError(f"{path}.issue 必须引用现有的待确认意见")
     require_unique([item["issue"] for item, _ in actions], "actions.issue")
@@ -191,14 +137,47 @@ def validate_overview(data, issues):
     require_unique([item["section"] for item, _ in gaps], "gaps.section")
 
 
-def validate(data):
+def validate_header(data):
     record(data, "report", ("title", "version", "stage", "conclusion"))
+    if "rights_alert" in data:
+        short_text(data, "report", "rights_alert", 96)
+    if "case_intro" in data:
+        intro = data["case_intro"]
+        if not isinstance(intro, list) or len(intro) != 2:
+            raise ValueError("case_intro 须提供两句案情导读")
+        for index, sentence in enumerate(intro, 1):
+            short_text({"text": sentence}, f"case_intro[{index}]", "text", 72)
     version = data.get("schema_version", 1)
     if type(version) is not int or version not in (1, 2, 3, 4, 5):
         raise ValueError("schema_version 必须是 1 至 5，新报告使用 5")
     phase = None
     if version >= 3:
         phase = record(data, "report", choices={"phase": PHASES})["phase"]
+    return version, phase
+
+
+def validate_issue(item, path, version, phase):
+    record(item, path, ("id", "title", "problem"),
+           {"section": SECTIONS, "status": ISSUE, "priority": PRIORITY})
+    if not ISSUE_ID.fullmatch(item["id"]):
+        raise ValueError(f"{path}.id 必须以字母开头，使用不超过 48 位的字母、数字、点、下划线或连字符")
+    if version >= 3:
+        record(item, path, ("summary",), {"confirmation": CONFIRMATION})
+    if "decision" in item:
+        validate_decision(item["decision"], path + ".decision", item["id"])
+    if version >= 2:
+        validate_issue_details(item, path, phase)
+    return item if version >= 2 else legacy_issue(item, path)
+
+
+def validate_search_item(item, path):
+    record(item, path, ("claim", "scope"))
+    for field in ("novelty", "inventiveness"):
+        record(item.get(field), f"{path}.{field}", ("basis",), {"status": SEARCH})
+
+
+def validate(data):
+    version, phase = validate_header(data)
     sections = []
     for item, path in rows(data, "coverage"):
         record(item, path, ("note",), {"section": SECTIONS, "status": COVERAGE})
@@ -209,16 +188,8 @@ def validate(data):
     issue_ids = []
     issues = []
     for item, path in rows(data, "issues"):
-        record(item, path, ("id", "title", "problem"),
-               {"section": SECTIONS, "status": ISSUE, "priority": PRIORITY})
-        if not ISSUE_ID.fullmatch(item["id"]):
-            raise ValueError(f"{path}.id 必须以字母开头，使用不超过 48 位的字母、数字、点、下划线或连字符")
+        issues.append(validate_issue(item, path, version, phase))
         issue_ids.append(item["id"])
-        if version >= 3:
-            record(item, path, ("summary",), {"confirmation": CONFIRMATION})
-        if version >= 2:
-            validate_issue_details(item, path, phase)
-        issues.append(item if version >= 2 else legacy_issue(item, path))
     require_unique(issue_ids, "issues.id")
     issue_ids = set(issue_ids)
     if version >= 3:
@@ -235,9 +206,7 @@ def validate(data):
     require_unique(figures, "figures 的图号和页码组合")
     search_claims = []
     for item, path in rows(data, "search"):
-        record(item, path, ("claim", "scope"))
-        for field in ("novelty", "inventiveness"):
-            record(item.get(field), f"{path}.{field}", ("basis",), {"status": SEARCH})
+        validate_search_item(item, path)
         search_claims.append(item["claim"])
     require_unique(search_claims, "search.claim")
     deliveries = []
@@ -255,47 +224,6 @@ def validate(data):
     return validate_extensions({**data, "issues": issues}, issue_ids)
 
 
-def e(value):
-    return html.escape(str(value), quote=True)
-
-
-def reading_text(value):
-    # Keep short patent references together without affecting longer paragraphs.
-    escaped = e(value)
-    return re.sub(r"(?:权(?:利要求)?|图|PDF)[ \t]{0,2}[0-9]{1,4}(?:[–—-][0-9]{1,4})?(?![0-9])", r'<span class="keep">\g<0></span>', escaped)
-
-
-def chip(status, labels):
-    return f'<span class="chip {LABELS.get(status, "neutral")}">{labels[status]}</span>'
-
-
-def text_cell(value):
-    return f'<span class="copy">{reading_text(value)}</span>'
-
-
-def issue_link(issue_id, label=None):
-    return f'<a class="issue-link" href="#issue-{e(issue_id)}">{e(label or issue_id)}</a>'
-
-
-def issue_links(ids):
-    return " ".join(issue_link(issue_id) for issue_id in ids) or "—"
-
-
-def table(headers, records, empty):
-    if not records:
-        return f'<p class="empty">{e(empty)}</p>'
-    head = "".join(f'<th scope="col" role="columnheader">{e(header)}</th>' for header in headers)
-    body = []
-    for cells, attributes in records:
-        formatted = "".join(
-            f'<td role="cell"><span class="cell-label" aria-hidden="true">{e(header)}</span><div>{cell}</div></td>'
-            for header, cell in zip(headers, cells)
-        )
-        body.append(f'<tr role="row"{attributes}>{formatted}</tr>')
-    return (f'<table role="table"><thead role="rowgroup"><tr role="row">{head}</tr></thead>'
-            f'<tbody role="rowgroup">{"".join(body)}</tbody></table>')
-
-
 def options(values):
     return "".join(f'<option value="{e(value)}">{e(label)}</option>' for value, label in values)
 
@@ -303,7 +231,7 @@ def options(values):
 def evidence_table(evidence):
     body = []
     previous_claim = None
-    for item in evidence:
+    for index, item in enumerate(evidence, 1):
         group = ' class="claim-group-start"' if item["claim"] != previous_claim else ""
         previous_claim = item["claim"]
         body.append(((
@@ -314,7 +242,7 @@ def evidence_table(evidence):
             f'<p class="copy">{e(item["observation"])}</p>'
             f'{chip(item["visual_status"], VISUAL)} {chip(item["support_status"], SUPPORT)}',
             issue_links(item["issues"]),
-        ), f'{group} data-claim="{e(item["claim"])}" data-visual="{e(item["visual_status"])}"'
+        ), f'{group} id="evidence-record-{index}" tabindex="-1" data-claim="{e(item["claim"])}" data-visual="{e(item["visual_status"])}"'
            f' data-related="{e(" ".join(item["issues"]))}"'))
     return table(("权项与路径", "特征及原文", "说明书依据", "附图与支持判断", "关联意见"),
                  body, "本轮无图文对照行。请查看各分项的覆盖说明。")
@@ -325,62 +253,22 @@ def figures_table(figures):
         f'<strong>{e(item["figure"])}</strong><small>{e(item["page"])}</small>',
         f'{chip(item["visual_status"], VISUAL)} <p class="copy">{e(item["observation"])}</p>',
         issue_links(item["issues"]),
-    ), f' data-related="{e(" ".join(item["issues"]))}"') for item in figures]
+    ), f' id="figure-record-{index}" tabindex="-1" data-related="{e(" ".join(item["issues"]))}"')
+        for index, item in enumerate(figures, 1)]
     return table(("图号与页码", "图上核查及限制", "关联意见"), body,
                  "本轮无逐图记录。请查看附图分项的覆盖说明。")
 
 
-def search_table(search):
-    body = []
-    for item in search:
-        analysis = [f'{chip(item[key]["status"], SEARCH)}<p class="copy">{e(item[key]["basis"])}</p>'
-                    for key in ("novelty", "inventiveness")]
-        body.append(((f'<strong>{e(item["claim"])}</strong>', text_cell(item.get("focus", item["scope"])), *analysis), ""))
-    return table(("独立权利要求", "本项检索重点" if search and "focus" in search[0] else "检索来源及范围", "新颖性", "创造性"), body,
-                 "本轮无独立项检索记录。请查看独权检索分项的覆盖说明。")
-
-
-def search_evidence_details(search):
-    disclosure = {"disclosed": "已公开", "not_disclosed": "核读范围内未公开", "unverified": "待核"}
-    combinations = {"complete": "同一方案完整公开", "incomplete": "未公开完整组合", "unverified": "组合待核"}
-    combination_basis = {"supported": "有结合依据", "unsupported": "本轮缺乏结合依据", "not_needed": "无区别特征"}
-    sections = []
-    for item in search:
-        if "features" not in item:
-            continue
-        features = {row["id"]: row for row in item["features"]}
-        content = f'<h3>{e(item["claim"])} · 逐特征现有技术证据</h3>'
-        content += '<div class="table-wrap">' + table(("特征", "权项原文及位置"), [
-            ((e(row["id"]), text_cell(row["text"] + "\n" + row["claim_location"])), "")
-            for row in features.values()], "") + '</div>'
-        for comparison in item["comparisons"]:
-            content += f'<h4>{e(comparison["id"])} · <a href="#ref-{e(comparison["reference_id"])}">{e(comparison["reference_id"])}</a> · {e(comparison["scheme"])}</h4>'
-            content += paragraphs([comparison["eligibility"]])
-            records = []
-            for row in comparison["features"]:
-                evidence = "\n".join(row[key] for key in ("location", "quote", "checked_scope") if row.get(key))
-                records.append(((e(row["feature_id"]), e(disclosure[row["status"]]),
-                                 text_cell(evidence), text_cell(row["reason"])), ""))
-            content += '<div class="table-wrap">' + table(("特征", "公开状态", "文献位置及核读范围", "对应或未公开理由"), records, "") + '</div>'
-            combination = comparison["combination"]
-            content += paragraphs([combinations[combination["status"]], combination.get("location", ""), combination["reason"]])
-        judgment = item["novelty"]
-        if judgment["status"] == "reviewed":
-            content += paragraphs(["新颖性组合核对结果", "已发现单篇完整组合" if judgment["result"] == "complete_combination_found" else "本轮文献方案中未发现完整组合"])
-        judgment = item["inventiveness"]
-        if judgment["status"] == "reviewed":
-            content += '<h4>区别特征与结合依据</h4>'
-            content += paragraphs(["起点方案 " + judgment["starting_comparison_id"],
-                                   "区别特征 " + ("、".join(judgment["difference_ids"]) or "无"),
-                                   "区别带来的效果 " + judgment["effect"],
-                                   "实际技术问题 " + judgment["technical_problem"]])
-            combination = judgment["combination"]
-            content += paragraphs([combination_basis[combination["status"]], combination["reason"], combination.get("checked_scope", "")])
-            for row in combination["evidence"]:
-                content += paragraphs(["结合证据 " + row["comparison_id"] + " · " + "、".join(row["feature_ids"]),
-                                       row["location"], row["quote"], row["reason"]])
-        sections.append(content)
-    return "".join(sections)
+def search_judgments(item, position):
+    panels = []
+    for key, label in SEARCH_COLUMNS:
+        judgment = item[key]
+        basis = judgment["basis"]
+        # Keep the deep link used by previous reports with long judgments.
+        anchor = f' id="search-basis-{position}-{key}" tabindex="-1"' if len(basis) > 140 else ""
+        panels.append(f'<div class="search-judgment"><h4>{label} {chip(judgment["status"], SEARCH)}</h4>'
+                      f'<p class="copy"{anchor}>{e(basis)}</p></div>')
+    return '<div class="search-judgments">' + "".join(panels) + '</div>'
 
 
 def original_items(originals):
@@ -404,13 +292,6 @@ def legal_items(sources):
     )
 
 
-def edit_scope(edit, structured):
-    if not structured:
-        return '<p class="stage-note"><b>适用阶段待补核</b> 此建议来自旧记录。</p>'
-    scope = edit["applicability"]
-    return f'<p class="stage-note"><b>{APPLICABILITY[scope["kind"]]}</b> {e(scope["note"])}</p>'
-
-
 def edit_items(edits, structured):
     return "".join(
         f'<li><strong>{e(edit["location"])}</strong><span class="sub">{e(edit["operation"])}</span>'
@@ -421,73 +302,249 @@ def edit_items(edits, structured):
     )
 
 
-def related_panel(issue_id, evidence_count, figure_count):
-    if not evidence_count and not figure_count:
+def visible_length(text):
+    return len("".join(text.split()))
+
+
+def short_text(item, path, field, maximum):
+    record(item, path, (field,))
+    text = item[field]
+    if visible_length(text) > maximum or "\n" in text or "\r" in text:
+        raise ValueError(f"{path}.{field} 必须是单行且不超过 {maximum} 个非空白字符")
+
+
+ISSUE_AREAS = {
+    "technical": "技术方案缺口",
+    "writing": "说明书撰写缺陷",
+    "claims": "权利要求缺陷",
+    "prior_art": "现有技术与创造性风险",
+    "procedure": "程序与权利状态",
+}
+ISSUE_ROLES = {
+    "engineering": "研发确认",
+    "agent": "代理师改稿或补检",
+    "procedure": "流程核查",
+}
+SECTION_AREAS = {"disclosure": "technical", "claims": "claims", "description": "writing",
+                 "drawings": "writing", "abstract": "writing", "filing": "procedure", "search": "prior_art"}
+PROCEDURE_HISTORY_NOTE = "旧记录中按事件日期推算的期限仅供追溯。办理期限须按实际送达及案卷核查。"
+SEARCH_HISTORY_NOTE = "文献检索风险与驳回理由须分别核查。未取得驳回决定时，原记录中两者的关联判断仅供追溯。"
+
+
+def issue_assignment(item):
+    decision = item.get("decision") or {}
+    area = decision.get("area") or SECTION_AREAS[item["section"]]
+    fallback_role = {"technical": "engineering", "procedure": "procedure"}.get(area, "agent")
+    return area, decision.get("role") or fallback_role
+
+
+def validate_decision(decision, path, issue_id):
+    for field, maximum in (("title", 38), ("conclusion", 100), ("next", 100)):
+        short_text(decision, path, field, maximum)
+    for field, options in (("area", ISSUE_AREAS), ("role", ISSUE_ROLES)):
+        if field in decision:
+            record(decision, path, choices={field: options})
+    if "causal" in decision:
+        short_text(decision, path, "causal", 58)
+        if len(decision["causal"].split("→")) != 3 or not all(part.strip() for part in decision["causal"].split("→")):
+            raise ValueError(f"{path}.causal 须按效果 → 手段 → 断链点填写")
+    gaps = decision.get("gaps")
+    if not isinstance(gaps, list) or not 1 <= len(gaps) <= 3:
+        raise ValueError(f"{path}.gaps 必须有 1–3 条")
+    for number, gap in enumerate(gaps, 1):
+        point = f"{path}.gaps[{number}]"
+        short_text(gap, point, "label", 12)
+        short_text(gap, point, "text", 62)
+        if visible_length(gap["label"] + gap["text"]) + 1 > 65:
+            raise ValueError(f"{point} 的关键词和内容合计最多 65 字")
+    text_fields = (decision["title"], decision["conclusion"], decision["next"])
+    labels = "问题一句话具体卡在哪建议怎么处理：原文引证与图证对照具体改写建议与法律依据"
+    area = ISSUE_AREAS.get(decision.get("area"), max(ISSUE_AREAS.values(), key=len))
+    role = ISSUE_ROLES.get(decision.get("role"), max(ISSUE_ROLES.values(), key=len))
+    overhead = visible_length(issue_id + labels + area + role + "高优先级")
+    if sum(map(visible_length, text_fields)) + sum(visible_length(x["label"] + x["text"]) for x in gaps) + overhead > 420:
+        raise ValueError(f"{path} 决策卡默认可见总量最多 420 个非空白字符")
+
+
+def validate_mechanism(data):
+    if "mechanism_summary" not in data:
+        return
+    path = "report.mechanism_summary"
+    item = data["mechanism_summary"]
+    short_text(item, path, "purpose", 96)
+    short_text(item, path, "claim_scope", 150)
+    steps = item.get("steps")
+    if not isinstance(steps, list) or len(steps) != 3:
+        raise ValueError(f"{path}.steps 须提供三步")
+    for index, step in enumerate(steps, 1):
+        short_text({"step": step}, f"{path}.steps[{index}]", "step", 72)
+    drawing_files = {row["file"] for row in data.get("drawing_pages", [])}
+    if "figure" in item:
+        record(item, path, ("figure",))
+        if item["figure"] not in drawing_files:
+            raise ValueError(f"{path}.figure 必须引用已有附图")
+    if "modes" in item:
+        modes = item["modes"]
+        if not isinstance(modes, list) or len(modes) != 2:
+            raise ValueError(f"{path}.modes 须提供两个对比模式")
+        for mode in modes:
+            record(mode, path + ".modes", ("label", "text", "figure"))
+            if "figure_page" in mode:
+                record(mode, path + ".modes", ("figure_page",))
+            if mode["figure"] not in drawing_files or mode.get("figure_page",mode["figure"]) not in drawing_files:
+                raise ValueError(f"{path}.modes 必须引用已有附图")
+    if "figure_page" in item:
+        record(item, path, ("figure_page",))
+        if not item.get("figure") or item["figure_page"] == item["figure"] or item["figure_page"] not in drawing_files:
+            raise ValueError(f"{path}.figure_page 必须为导读局部图对应的另一张已登记原始附图页")
+
+
+def excerpt(text, maximum):
+    """Return a marked lead excerpt, never a new finding."""
+    compact = " ".join(text.split())
+    if visible_length(compact) <= maximum:
+        return compact
+    count = 0
+    end = 0
+    for end, char in enumerate(compact):
+        count += not char.isspace()
+        if count >= maximum:
+            break
+    prefix = compact[:end + 1].rstrip(" ，；：、")
+    sentence_end = max(prefix.rfind(mark) for mark in "。！？")
+    if sentence_end >= len(prefix) // 2:
+        prefix = prefix[:sentence_end + 1]
+    return prefix + (" …" if prefix.endswith(("。", "！", "？")) else "…")
+
+
+def decision_for(item):
+    if "decision" in item:
+        return item["decision"]
+    summary = ("程序与权利基础待按原件及登记资料复核。"
+               if item["section"] == "filing" else item.get("summary", item["problem"]))
+    edit = item["edits"][0]
+    return {
+        "title": excerpt(item["title"], 30),
+        "conclusion": excerpt(summary, 66),
+        "gaps": [{"label": "核查对象", "text": excerpt(item["originals"][0]["location"], 27)}],
+        "next": excerpt(edit["operation"] + "。位置：" + edit["location"], 48),
+    }
+
+
+def related_panel(issue_id, evidence, figures, conditions):
+    rows = [(f"evidence-record-{i}", row["claim"] + " · " + row["feature"])
+            for i, row in enumerate(evidence, 1) if issue_id in row["issues"]]
+    drawings = [(f"figure-record-{i}", row["figure"] + " · " + row["page"])
+                for i, row in enumerate(figures, 1) if issue_id in row["issues"]]
+    if not rows and not drawings and not conditions:
         return ""
-    records = ""
-    if evidence_count:
-        records += (f'<div class="related-records" data-source="evidence"><h5>{issue_id} 权项对照</h5>'
-                    '<p class="related-fallback"><a href="#evidence">查看完整权项对照</a></p></div>')
-    if figure_count:
-        records += (f'<div class="related-records" data-source="figures" id="figure-records-{issue_id}" tabindex="-1">'
-                    f'<h5>{issue_id} 附图核查记录</h5>'
-                    '<p class="related-fallback"><a href="#figures">查看完整逐图核查</a></p></div>')
-    figure_jump = f'<a href="#figure-records-{issue_id}">直达附图核查 ↓</a>' if figure_count and evidence_count else ""
-    back = f'<a class="return-link" href="#issue-{issue_id}">返回摘要 ↑</a>'
-    return (f'<details class="related" id="related-{issue_id}" data-issue="{issue_id}" tabindex="-1">'
-            f'<summary>{issue_id} 对应图证 <span>{evidence_count} 条权项对照 · {figure_count} 条附图记录</span></summary>'
-            f'<div class="related-content"><div class="issue-jumps">{back}{figure_jump}</div>{records}{back}</div></details>')
+
+    def entries(items):
+        return "".join(f'<li><a href="#{target}">{reading_text(label)}</a></li>' for target, label in items)
+
+    counts = f'{len(rows)} 条权项对照 · {len(drawings)} 条附图记录'
+    return (f'<div class="record-links" id="related-{issue_id}" tabindex="-1"><h4>关联记录</h4><p>{counts}</p>'
+            + (f'<ul>{entries(rows)}</ul>' if rows else "")
+            + (f'<ul id="figure-records-{issue_id}" tabindex="-1">{entries(drawings)}</ul>' if drawings else "")
+            + ('<p><a href="#conditions">相关工况记录</a></p>' if conditions else "") + '</div>')
 
 
-def issue_card(item, structured, evidence_count, figure_count, references=None, conditions=(), show_status=True):
-    issue_id = e(item["id"])
+def issue_card(item, structured, data, references, causal, *, expanded=False, images=None, action=None, claim_targets=None, feature_claims=None):
+    number = item["id"]
+    issue_id = e(number)
     legal = item["legal"]
-    summary = f'<p class="issue-summary">{reading_text(item["summary"])}</p>' if structured else ""
-    confirmation = item["confirmation"] if structured else ""
-    confirmation_chip = chip(confirmation, CONFIRMATION) if confirmation and confirmation != "none" else ""
-    related = related_panel(issue_id, evidence_count, figure_count)
-    evidence_jump = f'<a href="#related-{issue_id}">看对应图证</a>' if related else ""
-    if item["section"] == "search":
-        evidence_jump += '<a href="#search">看独立项检索</a>'
-    if any(item["id"] in row["issues"] for row in conditions):
-        evidence_jump += '<a href="#conditions">看控制与工况</a>'
-    document_key = ""
-    if item.get("reference_ids"):
-        document_key = '<div class="document-key">本条涉及文献：' + "；".join(
-            f'<a href="#ref-{e(id)}">{e(id)} · {e(references[id]["title"])}</a>' for id in item["reference_ids"]) + '</div>'
-    # Screen and print use exactly the same source-derived count string.
-    counts = f'{evidence_count} 条权项对照 · {figure_count} 条附图记录'
-    print_note = (f'<p class="print-evidence-links">{issue_id} 关联图证共 {counts}。'
-                  '完整内容见“权利要求对照”和“附图与原图”中标有本意见编号的记录。</p>') if related else ""
-    legal_sources = f'<ul>{legal_items(legal["sources"])}</ul>' if legal["sources"] else ""
-    status_chip = chip(item["status"], ISSUE) if show_status else ""
-    impact = item.get("impact") if structured else None
-    impact_note = (f'<p class="copy"><b>优先级依据</b> {reading_text(impact["reason"])}</p>'
-                   if isinstance(impact, dict) and impact.get("reason") else "")
-    return f'''
-<article class="issue" id="issue-{issue_id}" data-section="{item["section"]}" data-status="{item["status"]}" data-confirmation="{confirmation}" data-priority="{item["priority"]}" tabindex="-1">
-  <div class="issue-meta"><b>{issue_id}</b>{chip(item["priority"], PRIORITY)}<span>{SECTIONS[item["section"]]}</span>{status_chip}{confirmation_chip}
-    <span class="filter-exception" hidden>已定位到筛选条件外的意见</span></div>
-  <div class="issue-heading"><h3>{reading_text(item["title"])}</h3></div>{summary}
-  <nav class="issue-jumps" aria-label="{issue_id} 小节"><a href="#original-{issue_id}">看原文</a>{evidence_jump}<a href="#edit-{issue_id}">看修改位置</a><a href="#law-{issue_id}">看法律依据</a></nav>
-  {document_key}
-  <div class="issue-reading">
-    <div class="original" id="original-{issue_id}" tabindex="-1"><h4>{issue_id} 原文与位置</h4><ul>{original_items(item["originals"])}</ul></div>
-    <div class="finding"><h4>具体问题</h4><p class="copy">{reading_text(item["problem"])}</p>{impact_note}</div>
-  </div>
-  {related}{print_note}
-  <div class="edits" id="edit-{issue_id}" tabindex="-1">
-    <div class="section-head"><h4>{issue_id} 建议修改位置与改法</h4><a class="return-link" href="#issue-{issue_id}">返回摘要 ↑</a></div>
-    <ol>{edit_items(item["edits"], structured)}</ol>
-    <a class="return-link" href="#reading-guide">补充阅读：意见和改法的使用说明</a>
-  </div>
-  <details class="legal" id="law-{issue_id}" tabindex="-1">
-    <summary>{issue_id} 法律依据与判断 {chip(legal["assessment"], ASSESSMENT)}</summary>
-    <div class="legal-body"><p class="copy">{reading_text(legal["reason"])}</p>{legal_sources}
-    <a class="return-link" href="#issue-{issue_id}">返回摘要 ↑</a></div>
-  </details>
-</article>'''
+    decision = decision_for(item)
+    area, role = issue_assignment(item)
+    role_hint = ' title="按审阅分项建议的处理角色"' if not decision.get("role") and not action else ""
+    role_label = action["role"] if action and not decision.get("role") else ISSUE_ROLES[role]
+    title = decision["title"]
+    claims = "、".join(issue_claims(item))
+    meta = e(" · ".join(x for x in (claims, ISSUE_AREAS[area], role_label) if x))
+    identity = (f'<span class="issue-number">{issue_id}</span><span class="issue-lead"><strong class="issue-line">{e(title)}</strong>'
+                f'<span class="issue-meta"{role_hint}>{meta}</span></span>{chip(item["priority"], PRIORITY)}')
+    next_step = decision["next"]
+    if action and next_step.rstrip().endswith(("、", "，", ",", "：", ":")):
+        next_step = action["next"]
+    primary = (f'<p class="issue-summary">{reading_text(decision["conclusion"])}</p>'
+               f'<p class="issue-next"><strong>处理建议</strong> {reading_text(next_step)}</p>')
+    originals = item["originals"]
+    distinct = list({q["quote"]: q for q in reversed(originals)}.values())[::-1]
+    compact_quotes = [dict(q, quote=excerpt(q["quote"], 120)) for q in distinct[:3]]
+    short = original_items(compact_quotes)
+    excerpt_note = " · 节选" if any(visible_length(q["quote"]) > 120 for q in distinct[:3]) else ""
+    pictures = []
+    for row in data["figures"]:
+        if number not in row["issues"]:
+            continue
+        matches = [img for img in (images or {}).values() if figure_ids(row["figure"]) & figure_ids(img["label"])]
+        if len(matches) == 1:
+            target = matches[0].get("source_anchor", matches[0]["anchor"])
+            pictures.append(f'<a href="#{target}" data-photo="{target}">{e(row["figure"])} · {e(row["page"])}</a>')
+        else:
+            pos = data["figures"].index(row) + 1
+            pictures.append(f'<a href="#figure-record-{pos}">{e(row["figure"])} · {e(row["page"])}</a>')
+    if not pictures:
+        for row in data.get("conditions", []):
+            if number not in row["issues"]:
+                continue
+            for img in (images or {}).values():
+                refs = sorted(figure_ids(row["source"]) & figure_ids(img["label"]))
+                if refs:
+                    target = img.get("source_anchor", img["anchor"])
+                    pictures.append(f'<a href="#{target}" data-photo="{target}">图 {e("、".join(refs))} · {e(img["label"])}</a>')
+    piclinks = '<p class="figref">' + '　'.join(dict.fromkeys(pictures)) + '</p>' if pictures else ''
+    core = (f'<details class="core print-expand" id="core-{issue_id}"><summary>{icon("book")}<span>核心原文引证</span>'
+            f'<small>{min(len(distinct),3)} 条摘录{excerpt_note}</small>{icon("chevron")}</summary><ul class="source-quotes">{short}</ul>{piclinks}</details>')
+    targets = claim_targets or {}
+    places = [f'<a href="#{targets[c]}">{e(c)}原文及引用</a>' for c in dict.fromkeys(issue_claims(item)) if c in targets]
+    if any(c in (feature_claims or ()) for c in issue_claims(item)):
+        places.append('<a href="#feature-matrix">独权特征矩阵</a>')
+    source_links = '<p class="source-jumps">' + '　'.join(places) + '</p>' if places else ""
+    facts = related_panel(number, data["evidence"], data["figures"], any(number in row["issues"] for row in data.get("conditions", [])))
+    refs = "".join(f'<li><a href="#ref-{e(ref)}">{e(ref)} · {e(references[ref]["title"])}</a></li>' for ref in item.get("reference_ids", []))
+    boundary = {"filing": PROCEDURE_HISTORY_NOTE, "search": SEARCH_HISTORY_NOTE}.get(item["section"])
+    gaps = "".join(f'<li><strong>{e(point["label"])}</strong> {reading_text(point["text"])}</li>' for point in decision["gaps"])
+    draft = paragraphs([boundary] if boundary else []) + paragraphs([item["title"], item.get("summary", ""), item["problem"]])
+    draft += '<div class="decision-block"><h4>具体卡在哪</h4><ul>' + gaps + '</ul></div>'
+    impact = item.get("impact") or {}
+    if isinstance(impact,dict) and impact.get("reason"):
+        draft += '<h5>优先级依据</h5>' + paragraphs([impact["reason"]])
+    proof = (paragraphs([decision["causal"]]) if decision.get("causal") else "") + causal
+    original = (f'<details class="issue-evidence print-expand peer" id="original-{issue_id}" tabindex="-1">'
+                f'<summary><span>查看判断依据和原文出处<small>{len(distinct)} 处引文 · 原审核记录</small></span>{icon("chevron")}</summary>'
+                f'<div class="peer-pane"><h4>原文与位置</h4><ul class="source-quotes">{original_items(originals)}</ul>{source_links}{facts}'
+                + (f'<h4>所涉文献</h4><ul>{refs}</ul>' if refs else "")
+                + (details("reason-"+issue_id,"技术推导",proof) if proof else "")
+                + details("review-log-"+issue_id,"原审核记录（供复核）",draft) + '</div></details>')
+    sources = f'<ul>{legal_items(legal["sources"])}</ul>' if legal["sources"] else ""
+    confirmation = item.get("confirmation")
+    applicability = chip(confirmation, CONFIRMATION) if confirmation and confirmation != "none" else ""
+    law_hint = f'{len(legal["sources"])} 条法律出处' if sources else "原报告判断"
+    edits = (f'<details class="issue-edits print-expand peer" id="edit-{issue_id}" tabindex="-1">'
+             f'<summary><span>候选处理方式与原报告所列法律依据<small>{len(item["edits"])} 项处理方式 · {law_hint}</small></span>{icon("chevron")}</summary>'
+             f'<div class="peer-pane"><p>{chip(item["status"], ISSUE)} {applicability}</p>'
+             '<p class="reading-note">以下为原审核记录。改法及法律判断的适用性须复核。</p>'
+             f'<h4>改法与采纳条件</h4><ol class="treatments">{edit_items(item["edits"], structured)}</ol>'
+             f'<div class="legal" id="law-{issue_id}" tabindex="-1"><h4>原报告的法律依据与判断</h4>{chip(legal["assessment"], ASSESSMENT)}'
+             f'<p class="copy">{reading_text(legal["reason"])}</p>{sources}</div></div></details>')
+    return (f'<article class="issue" id="issue-{issue_id}" data-section="{item["section"]}" data-area="{area}"'
+            f' data-status="{item["status"]}" data-confirmation="{e(confirmation or "")}" data-priority="{item["priority"]}" tabindex="-1">'
+            f'<details class="issue-fold print-expand"{" open" if expanded else ""}><summary>{identity}{icon("chevron")}</summary>'
+            f'<div class="issue-body">{primary}{core}<div class="peer-layout">{original}{edits}</div></div></details></article>')
 
+
+def distribute_causal(data):
+    attached = {}
+    remaining = []
+    for row, card in causal_records(data):
+        if not row["issues"]:
+            remaining.append(card)
+            continue
+        owner, *secondary = row["issues"]
+        attached.setdefault(owner, []).append(card)
+        for other in secondary:
+            attached.setdefault(other, []).append(f'<p><a href="#{anchor(row["id"])}">关联因果证据 · {e(owner)}</a></p>')
+    return attached, remaining
 
 
 def report_title(title):
@@ -495,6 +552,15 @@ def report_title(title):
     if not name:
         return "专利审核报告"
     return name if "专利审核报告" in name else f"{name}｜专利审核报告"
+
+
+def validate_search_focus(data):
+    focuses = ["focus" in row for row in data["search"]]
+    if any(focuses) and (not all(focuses) or not data.get("search_common")):
+        raise ValueError("使用 focus 时每项检索均须填写 focus，另填 search_common 保留共同范围")
+    for item, path in rows(data, "search"):
+        if "focus" in item:
+            record(item, path, ("focus",))
 
 
 def validate_extensions(data, issue_ids):
@@ -543,358 +609,26 @@ def validate_extensions(data, issue_ids):
     for item, path in rows(data, "issues"):
         if "reference_ids" in item:
             check_links({"issues": item["reference_ids"]}, path + ".reference_ids", reference_ids)
-    focuses = ["focus" in row for row in data["search"]]
-    if any(focuses) and (not all(focuses) or not data.get("search_common")):
-        raise ValueError("使用 focus 时每项检索均须填写 focus，另填 search_common 保留共同范围")
-    for item, path in rows(data, "search"):
-        if "focus" in item:
-            record(item, path, ("focus",))
+    validate_search_focus(data)
     for item, path in rows(data, "deliverables"):
         if "review" in item:
             record(item, path, ("review",))
     validate_amendments(data, issue_ids)
     validate_causal(data)
     validate_search_evidence(data)
+    validate_mechanism(data)
     return data
 
 
-def validate_comparison(item, path, features, reference_ids):
-    record(item, path, ("id", "reference_id", "scheme", "eligibility"))
-    if item["reference_id"] not in reference_ids:
-        raise ValueError(f"{path}.reference_id 须引用文献目录中的单篇文献")
-    mapped = {}
-    for feature, feature_path in issue_rows(item, "features", path, ("feature_id", "reason")):
-        record(feature, feature_path, choices={"status": ("disclosed", "not_disclosed", "unverified")})
-        record(feature, feature_path, tuple(key for key in ("location", "quote", "checked_scope") if key in feature))
-        fid = feature["feature_id"]
-        if fid not in features or fid in mapped:
-            raise ValueError(f"{feature_path}.feature_id 未登记或重复")
-        if feature["status"] != "unverified":
-            record(feature, feature_path, ("location", "quote"))
-        if feature["status"] == "not_disclosed":
-            record(feature, feature_path, ("checked_scope",))
-        mapped[fid] = feature
-    if set(mapped) != set(features):
-        raise ValueError(f"{path}.features 须逐项覆盖全部特征，缺证据的特征标 unverified")
-    combination = record(item.get("combination"), f"{path}.combination", ("reason",),
-                         {"status": ("complete", "incomplete", "unverified")})
-    if "location" in combination:
-        record(combination, f"{path}.combination", ("location",))
-    if combination["status"] != "unverified":
-        record(combination, f"{path}.combination", ("location",))
-    if combination["status"] == "complete" and any(row["status"] != "disclosed" for row in mapped.values()):
-        raise ValueError(f"{path}.combination 完整组合须在本单篇方案中公开全部特征")
-    return mapped
-
-
-def require_checked_comparison(item, path):
-    if item["combination"]["status"] == "unverified" or any(
-            row["status"] == "unverified" for row in item["features"]):
-        raise ValueError(f"{path} 有待核特征或组合，不能标已核查")
-
-
-def validate_inventiveness(judgment, path, comparisons, features):
-    record(judgment, path, ("starting_comparison_id", "effect", "technical_problem"))
-    starting_id = judgment["starting_comparison_id"]
-    if starting_id not in comparisons:
-        raise ValueError(f"{path}.starting_comparison_id 未登记")
-    starting = comparisons[starting_id]
-    require_checked_comparison(starting, path)
-    differences = judgment.get("difference_ids")
-    source_links(differences, features, f"{path}.difference_ids")
-    actual = {row["feature_id"] for row in starting["features"] if row["status"] == "not_disclosed"}
-    if set(differences) != actual:
-        raise ValueError(f"{path}.difference_ids 须与起点方案未公开的特征逐项一致")
-    if not differences and starting["combination"]["status"] != "complete":
-        raise ValueError(f"{path} 须将缺失的配合关系或条件列为区别特征")
-    combination_path = f"{path}.combination"
-    combination = record(judgment.get("combination"), combination_path, ("reason",),
-                         {"status": ("supported", "unsupported", "not_needed")})
-    evidence = list(issue_rows(combination, "evidence", combination_path,
-                              ("comparison_id", "location", "quote", "reason"), required=False))
-    covered = set()
-    for row, row_path in evidence:
-        cid = row["comparison_id"]
-        if cid not in comparisons:
-            raise ValueError(f"{row_path}.comparison_id 未登记")
-        require_checked_comparison(comparisons[cid], row_path)
-        source_links(row.get("feature_ids"), actual, f"{row_path}.feature_ids")
-        if not row["feature_ids"]:
-            raise ValueError(f"{row_path}.feature_ids 须关联区别特征")
-        if combination["status"] == "supported":
-            disclosed = {feature["feature_id"] for feature in comparisons[cid]["features"]
-                         if feature["status"] == "disclosed"}
-            if not set(row["feature_ids"]) <= disclosed:
-                raise ValueError(f"{row_path} 结合依据所指特征须有公开证据")
-        covered.update(row["feature_ids"])
-    if combination["status"] == "not_needed":
-        if differences or evidence:
-            raise ValueError(f"{combination_path} 存在区别特征时须记录结合依据或缺乏依据的理由")
-    elif not differences:
-        raise ValueError(f"{combination_path} 无区别特征时应记录 not_needed 并说明理由")
-    elif combination["status"] == "supported" and covered != actual:
-        raise ValueError(f"{combination_path} 结合依据须覆盖全部区别特征")
-    elif combination["status"] == "unsupported":
-        record(combination, combination_path, ("checked_scope",))
-
-
-def validate_search_evidence(data):
-    """Require reviewable feature evidence before a reviewed label, for every schema."""
-    reference_ids = {row["id"] for row in data.get("references", [])}
-    for item, path in rows(data, "search"):
-        reviewed = any(item[key]["status"] == "reviewed" for key in ("novelty", "inventiveness"))
-        if not reviewed and "features" not in item and "comparisons" not in item:
-            continue
-        feature_rows = list(issue_rows(item, "features", path, ("id", "text", "claim_location")))
-        require_unique([row["id"] for row, _ in feature_rows], f"{path}.features.id")
-        features = {row["id"]: row for row, _ in feature_rows}
-        comparisons = {}
-        for comparison, comparison_path in issue_rows(item, "comparisons", path, ("id",)):
-            validate_comparison(comparison, comparison_path, features, reference_ids)
-            if comparison["id"] in comparisons:
-                raise ValueError(f"{comparison_path}.id 不得重复")
-            comparisons[comparison["id"]] = comparison
-        novelty = item["novelty"]
-        if novelty["status"] == "reviewed":
-            for comparison in comparisons.values():
-                require_checked_comparison(comparison, f"{path}.novelty / {comparison['id']}")
-            record(novelty, f"{path}.novelty", choices={
-                "result": ("complete_combination_found", "not_found_in_scope")})
-            complete = any(row["combination"]["status"] == "complete" for row in comparisons.values())
-            if complete != (novelty["result"] == "complete_combination_found"):
-                raise ValueError(f"{path}.novelty.result 与单篇文献的完整组合记录矛盾")
-        if item["inventiveness"]["status"] == "reviewed":
-            validate_inventiveness(item["inventiveness"], f"{path}.inventiveness", comparisons, features)
-    search_coverage = next(row for row in data["coverage"] if row["section"] == "search")
-    if search_coverage["status"] == "reviewed" and (not data["search"] or any(
-            item[key]["status"] != "reviewed" for item in data["search"] for key in ("novelty", "inventiveness"))):
-        raise ValueError("检索覆盖标已核查时，各独权的新颖性与创造性均须有已核查证据")
-
-
-def source_links(value, allowed, path):
-    if not isinstance(value, list) or len(value) > MAX_ROWS:
-        raise ValueError(f"{path} 必须是引用编号数组")
-    if any(not isinstance(item, str) or item not in allowed for item in value):
-        raise ValueError(f"{path} 含未定义的引用编号")
-    require_unique(value, path)
-
-
-def typed_sources(value, sources, path, kinds):
-    source_links(value, sources, path)
-    if any(sources[id]["kind"] not in kinds for id in value):
-        raise ValueError(f"{path} 的来源类型必须为 {' / '.join(SOURCE_KIND[kind] for kind in kinds)}")
-
-
-def validate_cross_guidance(selected, guidance_ids, sources, path):
-    if len(selected) < 2 or not guidance_ids:
-        raise ValueError(f"{path} 跨实施例须选择至少两个实施例，并提供明确组合指引")
-    neighbors = {id: set() for id in selected}
-    for source_id in guidance_ids:
-        guidance = sources[source_id].get("combination_guidance")
-        if guidance is None:
-            raise ValueError(f"{path} 来源 {source_id} 缺少明确连接的实施例及组合关系")
-        connected = guidance["embodiment_ids"]
-        if not set(connected).issubset(selected):
-            raise ValueError(f"{path} 来源 {source_id} 的组合指引涉及未选实施例")
-        first, *others = connected
-        neighbors[first].update(others)
-        for id in others:
-            neighbors[id].add(first)
-    pending = [next(iter(selected))]
-    reached = set(pending)
-    while pending:
-        new = neighbors[pending.pop()] - reached
-        reached.update(new)
-        pending.extend(new)
-    if reached != selected:
-        raise ValueError(f"{path} 组合指引未连接全部所选实施例")
-
-
-def validate_amendments(data, issue_ids):
-    if "amendment_options" not in data:
-        return
-    if data.get("schema_version") not in (3, 4, 5):
-        raise ValueError("amendment_options 需要 schema_version 3 至 5 和已记录的程序阶段")
-    option_ids = []
-    for item, path in rows(data, "amendment_options"):
-        record(item, path, ("id", "title", "target", "dependency", "text", "scope_change", "condition", "sync"),
-               {"tier": AMENDMENT_TIERS})
-        if not ISSUE_ID.fullmatch(item["id"]):
-            raise ValueError(f"{path}.id 格式无效")
-        option_ids.append(item["id"])
-        check_links(item, path, issue_ids)
-        scope = record(item.get("applicability"), path + ".applicability", ("note",), {"kind": APPLICABILITY})
-        if scope["kind"] == "current_draft" and data["phase"] in ("granted", "unknown"):
-            raise ValueError(f"{path}.applicability 与程序阶段不匹配")
-        candidate = record(item.get("candidate_check"), path + ".candidate_check", ("note",),
-                           {"kind": CANDIDATE_KIND, "status": COMPLETENESS})
-        if candidate["status"] == "complete":
-            normalized_text = re.sub(r"^[\W_]+|[\W_]+$", "", normalize("NFKC", item["text"]).casefold())
-            if normalized_text in ("", "略", "待补", "tbd"):
-                raise ValueError(f"{path} 完整候选文字不能使用占位内容")
-        if item["tier"] == "fallback" and (candidate["kind"] == "wording" or candidate["status"] != "complete"):
-            raise ValueError(f"{path} 收窄后备必须填写并核对完整独立项或从属项")
-        scope_check = record(item.get("scope_check"), path + ".scope_check",
-                             ("reason", "abandoned_coverage", "product_impact"), {"effect": SCOPE_EFFECT})
-        if item["tier"] == "clarify" and scope_check["effect"] in ("narrowed", "broadened"):
-            raise ValueError(f"{path} 已确认实质增减限定，不能标为保守澄清")
-        actions = list(issue_rows(item, "claim_actions", path, ("target", "reason")))
-        for action, action_path in actions:
-            record(action, action_path, choices={"action": CLAIM_ACTION})
-        require_unique([action["target"] for action, _ in actions], path + ".claim_actions.target")
-        embodiments = list(issue_rows(item, "embodiments", path, ("id", "label"), False))
-        for embodiment, embodiment_path in embodiments:
-            if not ISSUE_ID.fullmatch(embodiment["id"]):
-                raise ValueError(f"{embodiment_path}.id 格式无效")
-        require_unique([entry["id"] for entry, _ in embodiments], path + ".embodiments.id")
-        embodiment_ids = {entry["id"] for entry, _ in embodiments}
-        conflicts = list(issue_rows(item, "embodiment_conflicts", path, ("left", "right", "reason"), False))
-        for conflict, conflict_path in conflicts:
-            source_links([conflict["left"], conflict["right"]], embodiment_ids, conflict_path)
-        require_unique([tuple(sorted((entry["left"], entry["right"]))) for entry, _ in conflicts],
-                       path + ".embodiment_conflicts")
-        sources = list(issue_rows(item, "sources", path, ("id", "location", "quote", "observation", "embodiment"), False))
-        for source, source_path in sources:
-            record(source, source_path, choices={"kind": SOURCE_KIND})
-            if not ISSUE_ID.fullmatch(source["id"]):
-                raise ValueError(f"{source_path}.id 格式无效")
-            source_links(source.get("embodiment_ids"), embodiment_ids, source_path + ".embodiment_ids")
-            if "combination_guidance" in source:
-                guidance_path = source_path + ".combination_guidance"
-                guidance = record(source["combination_guidance"], guidance_path, ("relation",))
-                source_links(guidance.get("embodiment_ids"), source["embodiment_ids"], guidance_path + ".embodiment_ids")
-                if source["kind"] == "claim" or len(guidance["embodiment_ids"]) < 2:
-                    raise ValueError(f"{guidance_path} 须由正文或附图明确连接至少两个实施例")
-        require_unique([source["id"] for source, _ in sources], path + ".sources.id")
-        source_by_id = {source["id"]: source for source, _ in sources}
-        features = list(issue_rows(item, "features", path, ("id", "text", "role")))
-        feature_sources = set()
-        for feature, feature_path in features:
-            record(feature, feature_path, choices={"status": BASIS_STATUS})
-            typed_sources(feature.get("source_ids"), source_by_id, feature_path + ".source_ids", ("description", "drawing"))
-            typed_sources(feature.get("claim_source_ids"), source_by_id, feature_path + ".claim_source_ids", ("claim",))
-            feature_sources.update(feature["source_ids"])
-            if feature["status"] == "supported" and not feature["source_ids"]:
-                raise ValueError(f"{feature_path} 标为有依据时必须填写对应说明书或附图来源")
-        require_unique([feature["id"] for feature, _ in features], path + ".features.id")
-        combo = record(item.get("combination"), path + ".combination",
-                       ("embodiment", "reasoning", "omitted_features", "counterevidence", "figure_check"),
-                       {"status": BASIS_STATUS, "mode": COMBINATION_MODE})
-        typed_sources(combo.get("source_ids"), source_by_id, path + ".combination.source_ids", ("description", "drawing"))
-        typed_sources(combo.get("guidance_source_ids"), source_by_id, path + ".combination.guidance_source_ids", ("description", "drawing"))
-        source_links(combo.get("embodiment_ids"), embodiment_ids, path + ".combination.embodiment_ids")
-        if not set(combo["guidance_source_ids"]).issubset(combo["source_ids"]):
-            raise ValueError(f"{path} 组合指引必须纳入组合来源")
-        if combo["status"] == "supported":
-            if any(feature["status"] != "supported" for feature, _ in features):
-                raise ValueError(f"{path} 组合有依据时逐特征依据仍有缺口")
-            if not feature_sources.issubset(combo["source_ids"]):
-                raise ValueError(f"{path} 组合依据未覆盖全部核查特征的来源")
-            selected = set(combo["embodiment_ids"])
-            if combo["mode"] == "unresolved" or not selected:
-                raise ValueError(f"{path} 实施例关系未核清，不能标为组合有依据")
-            if combo["mode"] == "same_embodiment" and len(selected) != 1:
-                raise ValueError(f"{path} 同一实施例模式须选择一个稳定实施例编号")
-            used = set()
-            for id in combo["source_ids"]:
-                memberships = selected.intersection(source_by_id[id]["embodiment_ids"])
-                if not memberships:
-                    raise ValueError(f"{path} 来源 {id} 未归属于所选实施例，不能标为组合有依据")
-                used.update(memberships)
-            if used != selected:
-                raise ValueError(f"{path} 所选实施例缺少组合来源")
-            if any({entry["left"], entry["right"]}.issubset(selected) for entry, _ in conflicts):
-                raise ValueError(f"{path} 所选实施例已记录互斥，不能标为组合有依据")
-            if combo["mode"] == "explicit_combination":
-                validate_cross_guidance(selected, combo["guidance_source_ids"], source_by_id, path)
-    require_unique(option_ids, "amendment_options.id")
-
-
-def amendment_anchor(option_id, source_id=None):
-    # Hex excludes hyphens: component boundaries and card/source types cannot collide.
-    encoded = option_id.encode("utf-8").hex()
-    if source_id is None:
-        return "amendment-card-" + encoded
-    return "amendment-source-" + encoded + "-" + source_id.encode("utf-8").hex()
-
-
-def amendment_section(items):
-    if not items:
-        return ""
-    cards = []
-    for item in items:
-        option_id = amendment_anchor(item["id"])
-        def basis_links(ids):
-            return " ".join(f'<a href="#{amendment_anchor(item["id"], id)}">{e(id)}</a>' for id in ids) or "未列来源"
-        feature_rows = [((e(feature["id"]), text_cell(feature["text"]), text_cell(feature["role"]),
-                          chip(feature["status"], BASIS_STATUS) + " 正文／图证 " + basis_links(feature["source_ids"])
-                          + ("<br>权项路径 " + basis_links(feature["claim_source_ids"]) if feature["claim_source_ids"] else "")), "")
-                        for feature in item["features"]]
-        sources = "".join(
-            f'<li id="{amendment_anchor(item["id"], source["id"])}" tabindex="-1">'
-            f'<strong>{e(source["id"])} · {SOURCE_KIND[source["kind"]]} · {e(source["location"])}</strong>'
-            f'<p class="sub">{e(", ".join(source["embodiment_ids"]) or "未归属实施例")} · {e(source["embodiment"])}</p><blockquote class="copy">{e(source["quote"])}</blockquote>'
-            f'<p class="copy">{e(source["observation"])}</p><a href="#{e(option_id)}">返回候选 ↑</a></li>'
-            for source in item["sources"])
-        combo = item["combination"]
-        guidance_links = ""
-        if combo["mode"] != "same_embodiment" or combo["guidance_source_ids"]:
-            source_by_id = {source["id"]: source for source in item["sources"]}
-            entries = []
-            for id in combo["guidance_source_ids"]:
-                guidance = source_by_id[id].get("combination_guidance")
-                relation = (f'{e("、".join(guidance["embodiment_ids"]))} · {e(guidance["relation"])}'
-                            if guidance else "具体组合关系待核")
-                entries.append(f'<li>{basis_links([id])} · {relation}</li>')
-            guidance_links = '<p><b>跨实施例指引</b></p><ul>' + "".join(entries) + '</ul>' if entries else '<p><b>跨实施例指引</b> 未列来源</p>'
-        candidate = item["candidate_check"]
-        scope = item["scope_check"]
-        actions = "".join(f'<li><b>{e(row["target"])} · {CLAIM_ACTION[row["action"]]}</b> {e(row["reason"])}</li>' for row in item["claim_actions"])
-        embodiment_text = "；".join(f'{row["id"]}：{row["label"]}' for row in item["embodiments"]) or "尚未定位实施例"
-        conflicts = "；".join(f'{row["left"]} / {row["right"]}：{row["reason"]}' for row in item["embodiment_conflicts"]) or "未记录互斥关系；仍需结合原件核查"
-        cards.append(
-            f'<article class="amendment" id="{e(option_id)}" data-option="{e(item["id"])}" tabindex="-1">'
-            f'<h3>{e(item["id"])} · {AMENDMENT_TIERS[item["tier"]]} · {e(item["title"])}</h3>'
-            f'{edit_scope(item, True)}<p class="copy"><b>修改落点</b> {e(item["target"])}</p>'
-            f'<p class="copy"><b>引用及累计路径</b> {e(item["dependency"])}</p>'
-            f'<blockquote class="candidate-text">{e(item["text"])}</blockquote>'
-            f'<p class="candidate-check"><b>{CANDIDATE_KIND[candidate["kind"]]} · {COMPLETENESS[candidate["status"]]}</b> {e(candidate["note"])}</p>'
-            f'<p class="copy"><b>范围变化</b> {e(item["scope_change"])}</p>'
-            f'<p class="copy"><b>{SCOPE_EFFECT[scope["effect"]]}</b> {e(scope["reason"])}</p>'
-            f'<p class="copy"><b>放弃覆盖</b> {e(scope["abandoned_coverage"])}</p>'
-            f'<p class="copy"><b>产品影响</b> {e(scope["product_impact"])}</p>'
-            f'<div class="claim-actions"><h4>采纳后的权项关系</h4><ul>{actions}</ul></div>'
-            f'<p class="copy"><b>采纳条件</b> {e(item["condition"])}</p>'
-            f'<p class="copy"><b>同步位置</b> {e(item["sync"])}</p>'
-            f'<p>关联意见 {issue_links(item["issues"])}</p><h4>逐特征依据</h4><div class="table-wrap">'
-            + table(("特征", "候选限定", "继承或修改", "依据及出处"), feature_rows, "") + '</div>'
-            f'<div class="combination-basis"><h4>实施例组合依据 {chip(combo["status"], BASIS_STATUS)}</h4>'
-            f'<p class="copy"><b>组合方式</b> {COMBINATION_MODE[combo["mode"]]} · {e(", ".join(combo["embodiment_ids"]) or "待核")}</p>'
-            f'<p class="copy"><b>实施例编号</b> {e(embodiment_text)}</p>'
-            f'<p class="copy"><b>实施例和状态</b> {e(combo["embodiment"])}</p>'
-            f'<p class="copy">{e(combo["reasoning"])}</p><p>组合来源 {basis_links(combo["source_ids"])}</p>'
-            + guidance_links +
-            f'<p class="copy"><b>互斥关系核对</b> {e(conflicts)}</p>'
-            f'<p class="copy"><b>附图核对</b> {e(combo["figure_check"])}</p>'
-            f'<p class="copy"><b>省略特征及理由</b> {e(combo["omitted_features"])}</p>'
-            f'<p class="copy"><b>冲突及未解决事项</b> {e(combo["counterevidence"])}</p></div>'
-            f'<h4>原文与图证</h4><ol class="amendment-sources">{sources}</ol></article>')
-    return section("amendments", "三档改法与组合依据",
-                   '<p class="intro">以下为待采纳的候选。逐特征出处和组合判断需一并核对，范围收窄后的专利性另按检索证据判断。</p>' + "".join(cards))
-
-
-def section(section_id, title, content, classes=""):
-    return (f'<section id="{section_id}" class="section {classes}" aria-labelledby="{section_id}-title">'
-            f'<h2 id="{section_id}-title">{title}</h2>{content}</section>')
-
-
-def details(panel_id, title, content, extra=""):
-    return (f'<details class="review-extra {extra}" id="{panel_id}" tabindex="-1">'
-            f'<summary><h3>{title}</h3></summary>{content}</details>')
-
-
-def paragraphs(values):
-    return "".join(f'<p class="copy">{reading_text(text)}</p>' for text in values)
+def details(panel_id, title, content, extra="", *, expanded=False):
+    classes = "review-extra print-expand" + (" " + extra if extra else "")
+    state = " open" if expanded else ""
+    heading = f'<h3 id="{panel_id}-title">{title}</h3>'
+    if extra == "archivebox":
+        heading = icon("folder") + heading
+    heading += icon("chevron")
+    return (f'<details class="{classes}" id="{panel_id}" tabindex="-1"{state}>'
+            f'<summary>{heading}</summary>{content}</details>')
 
 
 def filter_control(field_id, label, all_label, mapping, values):
@@ -905,67 +639,486 @@ def filter_control(field_id, label, all_label, mapping, values):
             f'{options(choices)}</select></label>')
 
 
-def claim_index(data):
+def claim_key(claim):
+    label = CLAIM_LABEL.fullmatch(claim.strip())
+    return f"权 {label[1]}" if label else claim.strip()
+
+
+def list_strings(values):
+    return [value for value in values if isinstance(value, str) and value.strip()] if isinstance(values, list) else []
+
+
+def issue_claims(issue):
+    if "claims" in issue:
+        return [claim_key(claim) for claim in list_strings(issue["claims"])]
+    claims = []
+    for original in issue.get("originals", []):
+        location = original["location"]
+        match = CLAIM_LOCATION.match(location)
+        if match and not CLAIM_LIST_CONTINUATION.match(location[match.end():].lstrip(" \t:：、，,；;。")):
+            claims.append(f"权 {match[1]}")
+    return claims
+
+
+def claim_issue_index(data, issues):
+    search = data.get("search", [])
+    causal = data.get("causal_review") or {}
+    targets = {target["id"]: target for target in causal.get("targets", [])}
+    assignments = {id: issue_claims(issue) for id, issue in issues.items()}
+    search_issues = [id for id, issue in issues.items() if issue["section"] == "search"]
+    independent = {claim_key(row["claim"]) for row in search}
+    independent.update(claim_key(row["claim"]) for row in targets.values() if row["kind"] == "independent")
+    independent.update(claim_key(row["claim"]) for row in data.get("claim_index", [])
+                       if (row.get("claim_type") or legacy_claim_type(row["kind"])) == "independent")
+
+    assigned = set()
+    related = {}
+
+    def collect(claim, ids, *, inferred=False):
+        entries = related.setdefault(claim_key(claim), {})
+        for id in ids:
+            if id in issues:
+                entries.setdefault(id, inferred)
+                assigned.add(id)
+
+    evidence = data["evidence"]
+    chains = causal.get("chains", [])
+    for row in evidence:
+        collect(row["claim"], row["issues"])
+    # Identify explicit links early so a singleton search never takes a chain's issue by inference.
+    explicit = assigned | {
+        id for chain in chains if chain["target_id"] in targets for id in chain["issues"]
+    } | {id for row in search for id in list_strings(row.get("issues"))}
+    search_claims = {claim_key(row["claim"]) for row in search}
+    for row in search:
+        collect(row["claim"], list_strings(row.get("issues")))
+    for id in search_issues:
+        for claim in assignments[id]:
+            if claim in search_claims:
+                collect(claim, [id])
+        issue = issues[id]
+        if (len(independent) == 1 and search_claims and id not in explicit
+                and not assignments[id] and "claims" not in issue
+                and not any(CLAIM_HEAD.match(original["location"])
+                            for original in issue.get("originals", []))):
+            collect(next(iter(independent)), [id], inferred=True)
+    for chain in chains:
+        target = targets.get(chain["target_id"])
+        if target and target["kind"] != "unavailable":
+            collect(target["claim"], chain["issues"])
+    for id, claims in assignments.items():
+        for claim in claims:
+            collect(claim, [id])
+    indexed_claims = {claim_key(row["claim"]) for row in data.get("claim_index", [])}
+    displayed = {id for claim in indexed_claims for id in related.get(claim, {})}
+    return related, [id for id in search_issues if id not in displayed]
+
+
+def claim_issue_pill(item, inferred):
+    id, title = item["id"], item["title"]
+    suffix = " · 归属推定" if inferred else ""
+    return (f'<a class="claim-issue-pill" href="#issue-{e(id)}" title="{e(title + suffix)}" '
+            f'aria-label="{e(id + " " + title + suffix)}">{e(id)}</a>')
+
+
+def clean_summary(text):
+    return re.sub(r"抽取候选[，,]\s*待原文复核[。.]?", "", text).strip()
+
+
+def claim_subject(row):
+    subject = row.get("subject") or ""
+    if not isinstance(subject, str) or not subject.strip():
+        # A complete, short technical phrase is usable. Page locators and partial words are not.
+        subject = re.split(r"[。；，,;]", clean_summary(row["summary"]), maxsplit=1)[0].strip()
+        if len(subject) > 16:
+            return ""
+    if re.match(r"^(?:PDF|第\s*\d+\s*[页段]|抽取候选)", subject.strip(), re.I):
+        return ""
+    return subject.strip()
+
+
+def problem_title(item):
+    """Display existing problem language, never create a finding from a nominal label."""
+    decision = item.get("decision") or {}
+    choices = [item.get("short_title"), decision.get("title"), item["title"]]
+    state = re.compile(r"不|未|缺|待|需|疑|错|混|矛盾|冲突|遗漏|重复|无法|风险|应|过[高低]|失效|超[出限]|歧义|难以|不足|已")
+    candidates = [v.strip("。 ") for v in choices if isinstance(v, str) and state.search(v)]
+    for value in candidates:
+        if 6 <= len(value) <= 8:
+            return value
+    # Remove formatting and redundant qualifiers only at a complete phrase boundary.
+    for value in candidates:
+        compact = re.sub(r"^权(?:利要求)?\s*\d+\s*(?:的)?", "", value)
+        compact = re.sub(r"第([一二三])空气出口(?=指代)", r"第\1出口", compact)
+        if 6 <= len(compact) <= 8:
+            return compact
+    return next(iter(candidates), item["title"])
+
+
+def claim_paths(row):
+    paths = []
+    for branch in re.split(r"[/／]", row.get("path", "")):
+        if re.fullmatch(r"\s*\d+(?:\s*(?:→|->)\s*\d+)*\s*", branch):
+            path = re.findall(r"\d+", branch)
+            own = row["claim"].replace(" ", "")
+            if own == "权" + path[-1]:
+                path.reverse()
+            if own == "权" + path[0] and len(set(path)) == len(path):
+                paths.append(path)
+            else:
+                return []
+        else:
+            return []
+    return paths
+
+
+def claim_kind(row):
+    kind = row.get("claim_type") or legacy_claim_type(row["kind"])
+    if kind == "independent" or row["kind"] == "independent":
+        return "独权"
+    parents = list(dict.fromkeys(p[1] for p in claim_paths(row) if len(p) > 1))
+    if not parents:
+        citation = re.search(r"(择一)?(?:引(?:用)?权)\s*([\d\s、,，—–至~-]+)", row["kind"])
+        if citation:
+            return "从权 · " + ("择一引权 " if citation[1] else "引权 ") + citation[2].strip()
+    if parents:
+        return "从权 · " + ("择一引权 " if len(parents) > 1 else "引权 ") + "、".join(parents)
+    return "从权" if kind == "dependent" or row["kind"] == "dependent" else row["kind"]
+
+
+def via_claim(row, issue):
+    paths = claim_paths(row)
+    if not paths or any(len(path) < 2 for path in paths):
+        return ""
+    # Only annotate existing associations on an unambiguous inherited branch.
+    places = [issue["title"], *[q["location"] for q in issue.get("originals", [])]]
+    origins = {n for place in places for n in re.findall(r"(?:权利要求|权)\s*(\d+)", place)}
+    if paths[0][0] in origins:
+        return ""
+    for parent in paths[0][1:]:
+        if parent in origins and all(parent in path[1:] for path in paths) and "权 " + parent in issue_claims(issue):
+            return "随权 " + parent + " 连带影响"
+    return ""
+
+
+def claim_anchors(index):
+    anchors = {}
+    used = set()
+    for position, row in enumerate(index, 1):
+        match = CLAIM_LABEL.fullmatch(row["claim"].strip())
+        target = "claim-text-" + match[1] if match else ""
+        if not target or target in used:
+            target = f"claim-text-row-{position}"
+        used.add(target)
+        anchors[row["claim"]] = target
+    return anchors
+
+
+def claim_index(data, relation_index=None, texts=None):
     index = data.get("claim_index", [])
     if not index:
-        # An evidence table is not proof that all claims have been reviewed.
         return ""
-    titles = {item["id"]: item["title"] for item in data["issues"]}
-    related = {row["claim"]: [] for row in index}
-    for row in data["evidence"]:
-        if row["claim"] in related:
-            related[row["claim"]].extend(row["issues"])
-    body = []
+    texts = texts or {}
+    issues = {item["id"]: item for item in data["issues"]}
+    related, unassigned = relation_index if relation_index is not None else claim_issue_index(data, issues)
+    parts = []
+    count = 0
+    anchors = claim_anchors(index)
     for row in index:
-        links = " ".join(
-            f'<a href="#issue-{e(id)}" title="{e(titles[id])}" aria-label="{e(id + " " + titles[id])}">{e(id)}</a>'
-            for id in dict.fromkeys(related[row["claim"]])) or "未单列关联意见"
-        body.append(((reading_text(row["claim"]), reading_text(row["kind"]), links), ""))
-    context = (f'<p>全篇另需核对：{issue_links(data["context_issues"])}。</p>'
-               if data.get("context_issues") else "")
-    return details("claim-overview", f'{len(index)} 项权利要求与关联意见速览',
-                   '<p>关联意见据“权利要求对照”逐行汇总。编号链接可查看完整标题、证据和建议。'
-                   '未列关联意见不表示已排除风险；本表不单独作侵权或无效结论。</p>' + context +
-                   '<div class="table-wrap">' + table(("权利要求", "类型及引用", "关联意见"), body, "") + '</div>',
-                   "overview-extra")
+        key = claim_key(row["claim"])
+        links = " ".join(claim_issue_pill(issues[id], inferred) for id, inferred in related.get(key, {}).items())
+        text = texts.get(key) or texts.get(row["claim"])
+        if text and text.strip().rstrip("。.") != "本轮未提供该项全文":
+            count += 1
+            parts.append(details(anchors[row["claim"]], e(row["claim"] + " · " + claim_kind(row)),
+                                 paragraphs([text]) + links))
+        else:
+            parts.append(f'<div class="claim-index-line" id="{anchors[row["claim"]]}" tabindex="-1">'
+                         f'<strong>{e(row["claim"])}</strong> <span>{e(claim_kind(row))}</span>'
+                         f'<small>本轮未提供该项全文。</small>{links}</div>')
+    if unassigned:
+        parts.append(f'<p>未能归入所列权项的检索意见：{issue_links(unassigned)}。</p>')
+    if data.get("context_issues"):
+        parts.append('<p>全篇关联：' + issue_links(data["context_issues"]) + '</p>')
+    title = f"{len(index)} 项权利要求原文" if count == len(index) else f"权利要求索引（{len(index)} 项，已附 {count} 项原文）"
+    return details("claim-overview", title, "".join(parts))
+
+
+def matrix_hit(item, inferred=False, *, claim="", show_id=True, via=""):
+    number, priority, title = item["id"], item["priority"], item["title"]
+    note = " · 归属推定" if inferred else ""
+    preview = f"{number} · {PRIORITY[priority]} · {title}{note}"
+    label = f"{claim} · {preview}" if claim else preview
+    return (f'<a class="mx-hit" href="#issue-{e(number)}" aria-label="{e(label)}" data-preview="{e(preview)}">'
+            f'<i class="mx-mark {priority}" aria-hidden="true"></i>{e(number) if show_id else PRIORITY[priority][0]}'
+            + (f'<small>{e(via)}</small>' if via else "") + '</a>')
+
+
+def claim_matrix(index, issues, related):
+    rows = [(row, related.get(claim_key(row["claim"]), {})) for row in index]
+    linked = {number for _, links in rows for number in links}
+    cols = [number for number in issues if number in linked]
+    other = [item for number,item in issues.items() if number not in linked]
+    count = sum(bool(links) for _,links in rows)
+    headers = "".join(f'<th scope="col"><a href="#issue-{e(id)}">{e(problem_title(issues[id]))}<small>{e(id)}</small></a></th>' for id in cols)
+    records = []
+    anchors = claim_anchors(index)
+    for row, links in rows:
+        subject = claim_subject(row)
+        if not subject and claim_kind(row).startswith("从权"):
+            summary = clean_summary(row["summary"])
+            if summary and not re.match(r"^(?:PDF|第\s*\d+\s*[页段]|抽取候选)", summary, re.I):
+                subject = excerpt(summary, 42)
+        subject = subject or "—"
+        cells = []
+        for id in cols:
+            value = matrix_hit(issues[id], links[id], claim=row["claim"], show_id=False,
+                               via=via_claim(row, issues[id])) if id in links else '<span class="mx-empty">—</span>'
+            cells.append(f'<td>{value}</td>')
+        records.append(f'<tr data-linked="{str(bool(links)).lower()}"><th scope="row"><a href="#{anchors[row["claim"]]}">{e(row["claim"])}</a></th>'
+                       f'<td><span class="mx-subject">{e(subject)}</span><small>{e(claim_kind(row))}</small></td>{"".join(cells)}</tr>')
+    switch = (f'<div class="mx-switch" role="group" aria-label="权项显示范围" hidden>'
+              f'<button data-rows="linked" aria-pressed="true" aria-controls="claim-rows">有关联 {count} 项</button>'
+              f'<button data-rows="all" aria-pressed="false" aria-controls="claim-rows">显示全部 {len(rows)} 项</button></div>') if rows else ""
+    plot = (f'<div class="mx-plotwrap matbox" tabindex="0" role="region" aria-label="权项与意见关系">'
+            f'<table class="mx-plot"><thead><tr><th>权项</th><th>技术主题及引用</th>{headers}</tr></thead>'
+            f'<tbody id="claim-rows">{"".join(records)}</tbody></table></div>') if rows else ""
+    global_items = ('<div class="mx-global"><b>全案事项</b>' + ' '.join(
+        matrix_hit(item) + ' ' + e(problem_title(item)) for item in other) + '</div>') if other else ""
+    count_note = f"{count} 项有关联，{len(rows)-count} 项未单列意见。" if rows else "本轮未提供权项索引。"
+    return (f'<section id="atlas-map" class="mx-board" tabindex="-1"><h2 id="atlas-title">权项与意见关系图</h2>'
+            f'<div class="mx-tools"><p>{count_note}</p>{switch}</div>{plot}{global_items}'
+            '<p class="mx-preview" aria-live="polite" hidden>点选优先级标记可查看对应意见。</p></section>')
 
 
 def technology_section(data):
     content = paragraphs(data.get("technology", []))
     if data.get("claim_index"):
         note = data.get("claim_path_note", "从属项继承其实际引用路径中的全部限定，再增加自身限定。兄弟项不自动组合；择一引用按各条路径分别核对。")
-        items = "".join(f'<li><strong>{reading_text(row["claim"])}</strong> {reading_text(row["summary"])}'
+        items = "".join(f'<li><strong>{reading_text(row["claim"])}</strong> {reading_text(clean_summary(row["summary"]))}'
                         f'<small>路径：{e(row["path"])}</small></li>' for row in data["claim_index"])
-        content += details("claim-paths", "查看权利要求路径与技术要点", paragraphs([note]) + f'<ul>{items}</ul>')
+        content += details("claim-paths", "权利要求路径与技术要点", paragraphs([note]) + f'<ul>{items}</ul>')
     return content
 
 
-def drawing_gallery(data, source_folder):
-    import base64
-    figures = []
-    total = 0
-    root = source_folder.resolve()
-    for row in data.get("drawing_pages", []):
-        image = (root / row["file"]).resolve()
-        if not image.is_relative_to(root):
-            raise ValueError("附图路径不得越过输入数据目录")
-        with image.open("rb") as stream:
-            payload = stream.read(16 * 1024 * 1024 + 1)
-        total += len(payload)
-        if len(payload) > 16 * 1024 * 1024 or total > 64 * 1024 * 1024:
-            raise ValueError("附图单张最多 16 MiB，合计最多 64 MiB；请先保真压缩后再核对可读性")
-        if payload.startswith(b"\x89PNG\r\n\x1a\n"):
-            mime = "image/png"
-        elif payload.startswith(b"\xff\xd8\xff"):
-            mime = "image/jpeg"
-        else:
-            raise ValueError(f"不是有效的 PNG/JPEG 图片：{row['file']}")
-        src = "data:" + mime + ";base64," + base64.b64encode(payload).decode("ascii")
-        caption = e(row["label"] + " · " + row["source"])
-        figures.append(f'<figure><img src="{src}" alt="{caption}"><figcaption>{caption}</figcaption></figure>')
-    if not figures:
+def archive_metadata(data):
+    meta = [{"label": "审核版本", "text": data["version"]}, *data.get("meta", []),
+            {"label": "审核阶段", "text": data["stage"]},
+            {"label": "人工复核", "text": data.get("reviewer", "未指定，待复核")}]
+    if len({row["label"] for row in meta}) != len(meta):
+        raise ValueError("meta 不得重复审核版本、审核阶段或人工复核字段")
+    return '<dl class="archive-meta">' + "".join(
+        f'<div><dt>{e(row["label"])}</dt><dd>{reading_text(row["text"])}</dd></div>' for row in meta) + '</dl>'
+
+
+def rights_warning(data, issues):
+    trigger = next((item for item in issues if item["priority"] == "high" and item["status"] == "pending"
+                    and (issue_assignment(item)[0] == "procedure" or item.get("blocking") is True)), None)
+    text = data.get("rights_alert")
+    target = next((item["id"] for item in issues
+                   if text and issue_assignment(item)[0] == "procedure" and not issue_claims(item)), None)
+    if text and not target:
+        target = next((item["id"] for item in issues if issue_assignment(item)[0] == "procedure"), None)
+    if not text and trigger:
+        text = decision_for(trigger)["conclusion"]
+        target = trigger["id"]
+    if not text and any(row["label"] in ("权利基础提示", "风险预警") for row in data.get("meta", [])):
+        text = "权利基础或程序状态有待核对，详见案件档案。"
+    if not text:
         return ""
-    return '<div id="drawing-pages" tabindex="-1"><h3>内嵌原图</h3><div class="review-gallery">' + "".join(figures) + '</div></div>'
+    link = (f'<a href="#issue-{e(target)}">查看 {e(target)} {icon("forward")}</a>' if target
+            else f'<a href="#case-files">查看案件档案 {icon("forward")}</a>')
+    return f'<div class="mx-warning"><p class="hero-warning">{icon("warning")}<strong>权利预警</strong> {reading_text(text)}</p>{link}</div>'
+
+
+def header_fields(data):
+    fields = {row["label"]: row["text"] for row in data.get("meta", [])}
+    ident = fields.get("案件标识", "")
+    number = fields.get("专利号") or fields.get("授权公告号") or fields.get("公开号")
+    match = re.search(r"(?:授权公告号|申请公布号|公开号)\s*([A-Z]{2}\s*[\d ./-]+\s*[A-Z]\d*)", ident)
+    if not number and match:
+        number = match[1].strip()
+    title = re.sub(r"\s*[·｜|]\s*专利审核报告$", "", report_title(data["title"]))
+    if not number:
+        match = re.search(r"\b[A-Z]{2}\s*\d[\d ./-]*\s*[A-Z]\d*\b", title)
+        number = match[0] if match else ""
+    if number:
+        title = title.replace(number, "").strip(" ·|｜（）()") or data["title"]
+    values = []
+    for key in ("申请人", "专利权人", "权利人"):
+        if fields.get(key):
+            values.append(key + " " + re.split(r"[；;]", fields[key])[0])
+            break
+    for key in ("授权公告日", "申请公布日", "公开日", "公告日"):
+        date = fields.get(key)
+        match = re.search(key+r"\s*[:：]?\s*(\d{4}[-./年]\d{1,2}[-./月]\d{1,2}日?)",ident)
+        if date or match:
+            values.append(key + " " + (date or match[1]))
+            break
+    return title, number, "　·　".join(values)
+
+
+def priority_tasks(issues, actions):
+    available = {a["issue"]:a for a in actions}
+    order = {a["issue"]: i for i,a in enumerate(actions)}
+    selected = sorted((i for i in issues if i["priority"] == "high" and i["status"] == "pending"),
+                      key=lambda i: order.get(i["id"],len(order)))
+    cards = []
+    for item in selected:
+        action = available.get(item["id"], {})
+        step = action.get("compact_next") or action.get("next") or decision_for(item)["next"]
+        role = action.get("role") or ISSUE_ROLES[issue_assignment(item)[1]]
+        claims = "、".join(issue_claims(item)) or "全案事项"
+        cards.append(
+            f'<a class="task-card" href="#issue-{e(item["id"])}"><span class="taskmeta">'
+            f'<span class="code">{e(item["id"])}</span><span class="task-claims">{e(claims)}</span></span>'
+            f'<strong>{e(problem_title(item))}</strong>'
+            f'<span class="task-note"><span class="task-role">{e(role)}</span>'
+            f'<span class="task-action">{reading_text(step)}</span></span></a>'
+        )
+    heading = (f'<div class="sectitle"><h2 id="priority-title">优先待办</h2>'
+               f'<span>{len(cards)} 项高优先级</span></div>')
+    content = '<div class="task-grid">' + "".join(cards) + '</div>' if cards else '<p>本轮没有待处理的高优先级意见。</p>'
+    return heading + content
+
+
+
+def has_incomplete_search(data):
+    return any(row[key]["status"] in {"partial", "not_run"}
+               for row in data.get("search", []) for key, _ in SEARCH_COLUMNS)
+
+
+def search_tool_note():
+    return (
+        '<details class="search-tool-note">'
+        '<summary><span class="search-tool-heading"><span class="search-tool-badge">补齐检索</span>'
+        '<span><strong>接入智慧芽 MCP 补查本案现有技术</strong>'
+        '<small>附积分申请与 3 步配置教程</small></span></span>'
+        '<span class="search-tool-action">查看步骤 ' + icon("chevron") + '</span></summary>'
+        '<ol>'
+        '<li><span>领取积分：<a href="https://app-u.jingsocial.com/surl/dcbC6k7e"'
+        ' target="_blank" rel="noopener noreferrer">申请智慧芽 MCP 积分（推广链接）</a></span></li>'
+        '<li><span>完成配置：<a href="https://open.zhihuiya.com/devportal/guides/mcp-installation"'
+        ' target="_blank" rel="noopener noreferrer">查看官方配置教程</a></span></li>'
+        '<li><span>接续本案：配置完成后在对话中回复“用智慧芽补查本案现有技术”，即可接续本轮检索与比对。</span></li>'
+        '</ol></details>'
+    )
+
+
+def search_answer(rows):
+    items = []
+    for key, label in SEARCH_COLUMNS:
+        findings = dict.fromkeys((row[key]["status"], row[key]["basis"]) for row in rows)
+        for status, basis in findings:
+            items.append(
+                f'<li><h4>{e(label)} {chip(status, SEARCH)}</h4><p>{reading_text(basis)}</p></li>'
+            )
+    return '<ul class="answer-list">' + "".join(items) + '</ul>'
+
+
+def compact_search(groups):
+    claims = "、".join(groups)
+    statuses = " ".join(f'<span>{label} {chip("not_run", SEARCH)}</span>' for _, label in SEARCH_COLUMNS)
+    scopes = []
+    for claim, group in groups.items():
+        number = CLAIM_LABEL.fullmatch(claim)
+        suffix = number[1] if number else f"row-{len(scopes) + 1}"
+        scope = "；".join(dict.fromkeys(row["scope"] for _, row in group))
+        focus = "；".join(dict.fromkeys(row["focus"] for _, row in group if row.get("focus")))
+        title = f'<strong>{e(claim)} </strong>' if len(groups) > 1 else ""
+        if focus:
+            scope = scope.rstrip("。！？") + "。待核问题 " + focus
+        # Preserve the claim-level destination without an empty disclosure.
+        scopes.append(f'<li id="search-{suffix}" tabindex="-1">{title}{reading_text(scope)}</li>')
+    return ('<div class="answer search-unrun">'
+            f'<div class="search-unrun-head"><h3>本轮判断 · {e(claims)}</h3>'
+            f'<div class="search-status">{statuses}</div></div>'
+            '<p class="answer-conclusion">本轮尚无法判断新颖性和创造性。</p>'
+            '<div class="search-unrun-meta"><div><b>检索范围</b><ul>'
+            + "".join(scopes) + '</ul></div><span>对比文献：0 篇</span></div></div>')
+
+
+def search_records(data, shared, related, references):
+    groups = {}
+    for position, row in enumerate(data["search"], 1):
+        groups.setdefault(claim_key(row["claim"]), []).append((position, row))
+
+    if groups and not references and all(
+            not row.get("features") and not row.get("comparisons")
+            and all(row[key]["status"] == "not_run" for key, _ in SEARCH_COLUMNS)
+            for row in data["search"]):
+        # Preserve any non-generic reasoning in the shared record, not as an empty claim table.
+        bounds = []
+        for claim, group in groups.items():
+            for pos, row in group:
+                for key, label in SEARCH_COLUMNS:
+                    value = row[key]["basis"]
+                    if value not in {"未执行，不能判断。", "本轮未执行，不能判断。"}:
+                        anchor = f' id="search-basis-{pos}-{key}" tabindex="-1"' if len(value) > 140 else ""
+                        bounds.append((f"{claim} · {label}", value, anchor))
+        if bounds:
+            shared += '<dl class="search-unrun-basis">' + "".join(
+                f'<dt>{e(title)}</dt><dd{anchor}>{reading_text(value)}</dd>'
+                for title, value, anchor in dict.fromkeys(bounds)) + '</dl>'
+        sources = details("search-sources", "对比文献、检索范围与限制", shared, "record") if shared else ""
+        return compact_search(groups) + search_tool_note() + '<div id="search-full" tabindex="-1">' + sources + '</div>'
+
+    search_issues = [issue for issue in data["issues"] if issue["section"] == "search"]
+    answer_groups, links, records = {}, [], []
+    has_focus = all(row.get("focus") for row in data["search"])
+    scope_field = "focus" if has_focus else "scope"
+    for i, (claim, group) in enumerate(groups.items(), 1):
+        number = CLAIM_LABEL.fullmatch(claim)
+        target = "search-" + (number[1] if number else f"row-{i}")
+        rows = [row for _, row in group]
+        issue_ids = {id for row in rows for id in list_strings(row.get("issues"))}
+        explicit = [issue for issue in search_issues
+                    if issue["id"] in issue_ids or claim in issue_claims(issue)]
+        inferred = related.get(claim, {})
+        matches = explicit or [issue for issue in search_issues if inferred.get(issue["id"])]
+        issue = matches[0] if matches else None
+        conclusion = ((issue or {}).get("decision") or {}).get("conclusion", "").strip()
+        if conclusion and not re.match(r"^(?:详见|详情见|请参阅|参见)", conclusion):
+            answer = f'<p class="answer-conclusion">{reading_text(conclusion)}</p>'
+        else:
+            answer = search_answer(rows)
+        answer_groups.setdefault(answer, []).append(claim)
+
+        scope = "<br>".join(reading_text(value) for value in dict.fromkeys(row[scope_field] for row in rows))
+        status_items = []
+        for key, label in SEARCH_COLUMNS:
+            statuses = dict.fromkeys(row[key]["status"] for row in rows)
+            badges = " ".join(chip(status, SEARCH) for status in statuses)
+            status_items.append(f'<span>{e(label)} {badges}</span>')
+        status_summary = '<div class="search-status">' + "".join(status_items) + '</div>'
+        record_link = f'<a href="#{target}">{e(claim)} 核查记录 {icon("down")}</a>'
+        issue_link = f' <a href="#issue-{e(issue["id"])}">{e(issue["id"])}</a>' if issue else ""
+        links.append(((e(claim), scope, status_summary
+                       + f'<div class="search-summary-links">{record_link}{issue_link}</div>'), ""))
+        body = "".join(search_judgments(row, pos) + search_evidence_details(row, references) for pos, row in group)
+        if has_focus:
+            scopes = dict.fromkeys(row["scope"] for _, row in group)
+            body = '<div class="search-record-scope"><b>检索范围</b>' + paragraphs(scopes) + '</div>' + body
+        records.append(details(target, e(claim) + " 核查记录", body, "record"))
+
+    if len(answer_groups) == 1:
+        overall = next(iter(answer_groups))
+    elif answer_groups:
+        overall = "".join('<div class="answer-claim">'
+                          f'<h4>{e("、".join(claims))}</h4>{answer}</div>'
+                          for answer, claims in answer_groups.items())
+    else:
+        overall = '<p>本轮无独立项检索记录。</p>'
+    content = '<div class="answer"><h3>本轮判断</h3>' + overall + '</div>'
+    if has_incomplete_search(data):
+        content += search_tool_note()
+    if links:
+        columns = ("独立权利要求", "待核问题" if has_focus else "检索范围", "判断与依据")
+        content += '<div class="table-wrap search-summary">' + table(columns, links, "") + '</div>'
+    content += '<div id="search-full" tabindex="-1">' + "".join(records)
+    if shared:
+        content += details("search-sources", "对比文献、检索范围与限制", shared, "record")
+    return content + '</div>'
 
 
 def render(data, folder, source_folder=None):
@@ -974,66 +1127,55 @@ def render(data, folder, source_folder=None):
     issues = sorted(data["issues"], key=lambda row: tuple(PRIORITY).index(row["priority"]))
     pending = [row for row in issues if row["status"] == "pending"]
     structured = data.get("schema_version", 1) >= 3
-    evidence_counts = Counter(id for row in data["evidence"] for id in row["issues"])
-    figure_counts = Counter(id for row in data["figures"] for id in row["issues"])
-    section_counts = Counter(row["section"] for row in issues)
-    meta = [{"label": "审核版本", "text": data["version"]}, {"label": "审核阶段", "text": data["stage"]}]
-    meta += data.get("meta", [])
-    meta += [{"label": "人工复核", "text": data.get("reviewer", "未指定，待复核")}]
-    if len({row["label"] for row in meta}) != len(meta):
-        raise ValueError("meta 不得重复审核版本、审核阶段或人工复核字段")
-    metadata = "".join(f'<div><dt>{e(row["label"])}</dt><dd>{e(row["text"])}</dd></div>' for row in meta)
-    conclusions = data.get("conclusions")
-    conclusion = ('<div class="conclusion-points">' + "".join(
-        f'<p><b>{e(row["label"])}</b>{reading_text(row["text"])}</p>' for row in conclusions) + '</div>'
-        if conclusions else paragraphs([data["conclusion"]]))
-    claims = claim_index(data)
-    if claims:
-        conclusion += '<p class="overview-links"><a href="#claim-overview">查看权利要求与关联意见速览 ↓</a></p>'
-    priority = "".join(
-        f'<li><a class="action-link" href="#issue-{e(row["issue"])}"><b>{e(row["issue"])}</b><span>'
-        f'<strong>{reading_text(row["impact"])}</strong><small>{e(row["role"])} · {reading_text(row["next"])}</small></span></a></li>'
-        for row in data["actions"]) if structured else "".join(
-            f'<li>{issue_link(row["id"], row["id"] + " · " + row["title"])}</li>' for row in pending[:4])
-    gaps = data["gaps"] if structured else [row for row in coverage.values() if row["status"] in GAP_STATUSES][:3]
-    gaps_html = "".join(f'<li><b>{SECTIONS[row["section"]]}</b>{e(row["note"])}</li>' for row in gaps)
-    guide_text = ["意见编号用于稳定关联证据，处理顺序以优先级和待办为准。待核事项、处理进度和法律判断分别记录。"]
-    statuses = set(row["status"] for row in issues)
-    if len(statuses) == 1:
-        guide_text.append(f'本轮 {len(issues)} 条意见的处理进度均为“{ISSUE[next(iter(statuses))]}”。')
-    guide_text += data.get("reading_guide", [])
-    guide = details("reading-guide", "如何阅读意见和候选改法", paragraphs(guide_text) +
-                    '<a class="return-link" id="guide-return" href="#overview" hidden>返回来源意见</a>', "overview-extra")
-    overview = (f'<section id="overview" class="overview" aria-labelledby="overview-title"><div class="panel summary">'
-                f'<h2 id="overview-title">审核概览</h2>{causal_overview(data)}{conclusion}<div class="gaps"><div class="section-head">'
-                '<h3>目前缺什么</h3><a href="#delivery">查看审核范围</a></div>'
-                f'<ul>{gaps_html or "<li>覆盖记录未标注待核缺口。</li>"}</ul></div></div>'
-                '<aside class="panel priority" aria-labelledby="priority-title"><h2 id="priority-title">优先待办</h2>'
-                '<p class="reading-note">按本轮建议处理顺序排列，编号用于关联证据。</p>'
-                f'<ul>{priority or "<li>本轮没有标记为待确认的意见。</li>"}</ul></aside>{guide}{claims}</section>')
-    chapters = [("overview", "审核概览", overview)]
-    causal = causal_section(data)
-    if causal:
-        chapters.append(("causal-review", "技术因果核查", causal))
-    technology = technology_section(data)
-    if technology:
-        chapters.append(("mechanism", "技术与路径", section("mechanism", "技术与路径", technology)))
-    filters = '<div class="toolbar" hidden><label class="search-control">查找意见<input id="issue-query" type="search" placeholder="编号、关键词或原文"></label>'
-    for field, label, all_label, mapping, key in (
-        ("section", "分项", "全部分项", SECTIONS, "section"), ("issue", "处理进度", "全部进度", ISSUE, "status"),
-        ("priority", "优先级", "全部优先级", PRIORITY, "priority"),
-        ("confirmation", "待核事项", "全部待核事项", CONFIRMATION, "confirmation")):
-        filters += filter_control(field + "-filter", label, all_label, mapping, [row.get(key, "") for row in issues])
-    filters += '<button id="reset-issues" type="button">重置筛选</button><output id="issue-count" aria-live="polite"></output></div>'
+    section_first = {}
+    for row in issues:
+        section_first.setdefault(row["section"], row["id"])
+    statuses = {row["status"] for row in issues}
+    actions = data.get("actions", []) if structured else [
+        {"issue": row["id"], "role": "待指派", "next": row["edits"][0]["operation"], "impact": row["title"]}
+        for row in pending[:5]]
+    action_order = {row["issue"]: index for index, row in enumerate(actions)}
+    images = drawing_records(data, source_folder)
+    guide, gallery = guide_and_gallery(data, images, details)
+    issue_map = {row["id"]: row for row in issues}
+    related, unassigned = claim_issue_index(data, issue_map)
+    matrix = claim_matrix(data.get("claim_index", []), issue_map, related)
+    archive_texts = claim_texts(data,source_folder)
+    claim_targets = {claim_key(name): target for name, target in reversed(claim_anchors(data.get("claim_index", [])).items())}
+    independent_claims = {claim_key(row["claim"]) for row in data.get("claim_index", []) if claim_kind(row) == "独权"}
+    feature = feature_record(data, source_folder)
+    feature_claims = independent_claims if feature else independent_claims & {claim_key(r["claim"]) for r in data["evidence"]}
+    guide_section = section("guide", "一眼看懂本专利", '<div id="mechanism">'+guide+'</div>', "mechanism-card")
+    todo = '<section id="todo" tabindex="-1"><div id="overview">' + priority_tasks(issues,actions) + matrix + '</div></section>'
+    chapters = [("guide","专利导读",guide_section), ("todo","待办与权项",todo)]
+    action_by_issue = {a["issue"]:a for a in actions}
+
+    attached, unlinked = distribute_causal(data)
+    counts = Counter(row["priority"] for row in issues)
+    buttons = "".join(f'<button type="button" data-priority-filter="{key}" aria-pressed="{str(not key).lower()}"'
+                      f'{" disabled" if not count else ""}>{label} {count}</button>'
+                      for key, label, count in (("", "全部", len(issues)), ("high", "高", counts["high"]),
+                                                 ("medium", "中", counts["medium"]), ("low", "低", counts["low"]))
+                      if count)
+    show_controls = len(issues) > 1 and (len(counts) > 1 or len(issues) > 2)
+    controls = (f'<div class="issue-controls" hidden><div class="priority-pills" role="group" aria-label="按优先级切换">'
+                f'{buttons}</div><button class="issue-toggle" type="button" hidden>展开全部意见</button>'
+                '<output id="issue-count" class="visually-hidden" aria-live="polite"></output></div>') if show_controls else ""
     reference_by_id = {row["id"]: row for row in data.get("references", [])}
-    cards = "".join(issue_card(row, structured, evidence_counts[row["id"]], figure_counts[row["id"]],
-                              reference_by_id, data.get("conditions", []), len(statuses) > 1) for row in issues)
-    issue_content = ('<p class="intro">按原文、问题、对应图证和修改建议阅读；法律依据可在每条意见内展开。</p>' + filters +
-                     '<p class="empty filter-empty" id="issue-empty" hidden>没有符合当前筛选条件的意见，请调整条件。</p>' +
-                     f'<div class="issue-list">{cards or "<p class=empty>本轮未单列审核意见，请查看覆盖范围与限制。</p>"}</div>')
+    groups = []
+    for key, label in PRIORITY.items():
+        group = [row for row in issues if row["priority"] == key]
+        if group:
+            if key == "high":
+                group.sort(key=lambda row: action_order.get(row["id"], len(action_order)))
+            cards = "".join(issue_card(row, structured, data, reference_by_id,
+                                       "".join(attached.get(row["id"], ())), expanded=(key == "high" and row is group[0]),
+                                       images=images, action=action_by_issue.get(row["id"]),
+                                       claim_targets=claim_targets, feature_claims=feature_claims) for row in group)
+            groups.append(f'<div class="priority-group" data-group="{key}"><h3>{label}</h3>{cards}</div>')
+    issue_content = (
+        f'{controls}<div class="issue-list">{"".join(groups) or "<p class=empty>本轮未单列审核意见，请查看覆盖范围与限制。</p>"}</div>')
     chapters.append(("issues", "审核意见", section("issues", "审核意见", issue_content)))
-    if data.get("amendment_options"):
-        chapters.append(("amendments", "三档改法", amendment_section(data["amendment_options"])))
     evidence_filters = '<div class="toolbar" hidden>'
     claim_names = dict.fromkeys(row["claim"] for row in data["evidence"])
     evidence_filters += filter_control("claim-filter", "权利要求", "全部权项", {name: name for name in claim_names}, claim_names)
@@ -1042,7 +1184,17 @@ def render(data, folder, source_folder=None):
     evidence = ('<p class="intro">逐行保留权项原文、说明书位置、附图观察和支持判断。同一权项的不同分支分别记录。</p>' + evidence_filters +
                 '<p class="empty filter-empty" id="evidence-empty" hidden>没有符合当前筛选条件的权项记录。</p>' +
                 '<div class="table-wrap">' + evidence_table(data["evidence"]) + '</div>')
-    chapters.append(("evidence", "权利要求对照", section("evidence", "权利要求对照", evidence, "matrix")))
+    claims = claim_index(data, (related, unassigned), archive_texts)
+    feature_title = f'{len(data["evidence"])} 项权项特征逐条对照表' if data["evidence"] else "权项原文与支持对照"
+    if not feature:
+        source_rows = [((reading_text(r["claim"]),reading_text(r["feature"]),f'<a href="#evidence-record-{i}">查看出处</a>'),"")
+                       for i,r in enumerate(data["evidence"],1) if claim_key(r["claim"]) in independent_claims]
+        if source_rows:
+            feature = '<div class="table-wrap">' + table(("独权","记录中的特征","出处"),source_rows,"") + '</div>'
+    technology = technology_section(data)
+    quick = claims + (details("feature-matrix","独权特征矩阵",feature) if feature else "")
+    quick += details("mechanism-details","结构与工作原理",technology) if technology else ""
+    quick += details("evidence", feature_title, evidence, "matrix")
     figures = '<p class="intro">“图示可见”只表示下列观察已经核读；未在图中显示的事实另行核实。</p>'
     figures += '<div class="table-wrap">' + figures_table(data["figures"]) + '</div>'
     if data.get("figure_notes"):
@@ -1073,15 +1225,19 @@ def render(data, folder, source_folder=None):
         if audit_rows:
             figures += details("figure-audit", "逐图编号与说明书核对", '<div class="table-wrap">' +
                                table(("图号、页码与图说", "图中编号及位置", "说明书记载", "核对结果"), audit_rows, "") + '</div>')
-    figures += drawing_gallery(data, source_folder)
-    chapters.append(("figures", "附图与原图", section("figures", "附图与原图", figures, "figure-table")))
+    quick += details("figures", "逐图核查与标号记录", figures, "figure-table")
+    quick += gallery
     if data.get("conditions"):
         rows_html = [((reading_text(row["condition"]), reading_text(row["behavior"]),
                        reading_text(row["source"]) + '<p>' + issue_links(row["issues"]) + '</p>'), "") for row in data["conditions"]]
         conditions = paragraphs([data.get("conditions_intro", "按触发条件、动作和后续状态核对；未公开的阈值和恢复条件须明确标注。")])
         conditions += '<div class="table-wrap">' + table(("工况", "触发、动作与后续状态", "原文位置与意见"), rows_html, "") + '</div>'
-        chapters.append(("conditions", "控制与工况", section("conditions", "控制与工况", conditions)))
-    search = '<p class="intro">记录检索范围与限制，再按独立权利要求分别说明证据和初检判断。</p>'
+        quick += details("conditions", "控制与工况", conditions)
+    if unlinked:
+        quick += details("unlinked-causal", "未单列审核意见的因果证据", "".join(unlinked))
+
+    search = ""
+
     if reference_by_id:
         search += '<div id="reference-patents"><h3>对比文献与日期</h3><ul class="reference-list">' + "".join(
             f'<li id="ref-{e(row["id"])}" tabindex="-1"><b>{e(row["id"])} · {e(row["title"])}</b>'
@@ -1091,16 +1247,18 @@ def render(data, folder, source_folder=None):
         search += '<div class="search-scope" id="search-scope"><h3>共同检索范围与局限</h3>' + paragraphs([data["search_common"]] if data.get("search_common") else [])
         if data.get("search_log"):
             records = [((e(row["label"]), reading_text(row["text"])), "") for row in data["search_log"]]
-            search += details("search-log", "查看检索记录及待补项目", '<div class="table-wrap">' + table(("记录项", "本次记录与缺口"), records, "") + '</div>')
+            search += details("search-log", "检索记录及待补项目", '<div class="table-wrap">' + table(("记录项", "本次记录与缺口"), records, "") + '</div>')
         search += '</div>'
-    search += '<h3>独立权利要求的检索判断</h3><div class="table-wrap claim-search">' + search_table(data["search"]) + '</div>'
-    search += search_evidence_details(data["search"])
-    chapters.append(("search", "现有技术", section("search", "现有技术", search, "search-table")))
+    if data["search"]:
+        search += f'<p class="reading-note">{SEARCH_HISTORY_NOTE}</p>'
+    prior = '<div id="search">' + search_records(data, search, related, reference_by_id) + '</div>'
+    chapters.append(("prior","现有技术检索",section("prior","现有技术与创造性检索",prior,"search-table")))
+
     coverage_html = []
     for key, label in SECTIONS.items():
         row = coverage[key]
-        if section_counts[key]:
-            name = f'<a class="section-link" href="#issues" data-filter-section="{key}">{label}</a>'
+        if key in section_first:
+            name = f'<a class="section-link" href="#issue-{e(section_first[key])}">{label}</a>'
             note = ""
         else:
             name = f'<span class="section-link" data-coverage-section="{key}">{label}</span>'
@@ -1118,35 +1276,68 @@ def render(data, folder, source_folder=None):
         delivery_rows.append(((name, chip(row["status"], DELIVERY), e(row.get("review", "未记录人工复核完成")), text_cell(row["note"])), ""))
     delivery = '<div class="coverage">' + "".join(coverage_html) + '</div><div class="table-wrap delivery-table">'
     delivery += table(("交付项", "文件交付", "人工复核", "说明"), delivery_rows, "本轮无文档交付记录。") + '</div>'
-    chapters.append(("delivery", "范围与交付", section("delivery", "范围与交付", delivery)))
-    navigation = "".join(f'<a href="#{id}">{title}</a>' for id, title, _ in chapters)
+    gaps = data.get("gaps", []) if structured else [row for row in coverage.values() if row["status"] in GAP_STATUSES][:3]
+    history = [PROCEDURE_HISTORY_NOTE] if any(item["section"] == "filing" for item in issues) else []
+    context = ('<h3>原审核记录与核查范围</h3><p>以下保留原记录供复核，不作当前结论。</p>'
+               + paragraphs([*history, data["conclusion"]]))
+    for row in data.get("conclusions", []):
+        context += f'<h4>{e(row["label"])}</h4>' + paragraphs([row["text"]])
+    context += paragraphs([SECTIONS[row["section"]] + " · " + row["note"] for row in gaps])
+    context += '<h4>原待办依据</h4>' + paragraphs([
+        f'{row["issue"]} · {row["role"]} · {row["impact"]}。{row["next"]}' for row in actions])
+    context += ('<div id="causal-review" tabindex="-1"><h4 id="causal-review-title">因果记录范围</h4>'
+                + paragraphs([(data.get("causal_review") or {}).get("scope", "")]) + causal_overview(data) + '</div>')
+    if data.get("amendment_options"):
+        context += amendment_section(data["amendment_options"])
+    context += details("reading-guide", "如何阅读意见和候选改法", paragraphs(
+        ["意见编号用于关联证据。待核事项、处理进度和法律判断分别记录。"] +
+        ([f'本轮处理进度均为“{ISSUE[next(iter(statuses))]}”。'] if len(statuses) == 1 else []) +
+        data.get("reading_guide", [])))
+    archive = archive_metadata(data) + context + (
+        '<section id="delivery" class="section delivery-section" aria-labelledby="delivery-title">'
+        '<h3 id="delivery-title">范围与交付</h3>' + delivery + '</section>')
+    archive = '<div id="quick-reference">' + quick + '</div>' + details("case-files","案件档案与核查边界",archive,"case-files")
+    chapters.append(("sources", "核查底稿", details("sources","核查底稿与过程留痕",archive,"archivebox")))
+    navigation = "".join(f'<a href="#{id}">{label}</a>' for id,label,_ in chapters)
+    heading, number, metadata = header_fields(data)
     return Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
-        title=e(report_title(data["title"])), metadata=metadata, navigation=navigation,
-        body="\n".join(content for _, _, content in chapters),
+        title=e(report_title(data["title"])),heading=e(heading),report_label=e(number or data["stage"]),
+        brand_icon=icon("document"), up_icon=icon("up"), close_icon=icon("close"),
+        hero_warnings=rights_warning(data,issues),claim_count=len(data.get("claim_index",[])),issue_count=len(issues),
+        header_meta=e(metadata),navigation=navigation,body="\n".join(content for _,_,content in chapters),
+
         styles=(TEMPLATE.parent / "review-report.css").read_text(encoding="utf-8"),
         script=(TEMPLATE.parent / "review-report.js").read_text(encoding="utf-8"))
 
 
+def load_review(path):
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_INPUT + 1)
+    if len(raw) > MAX_INPUT:
+        raise ValueError("审稿记录不可超过 2 MiB")
+    return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_fields)
+
 
 def main():
+    from report_static import validate_report_html
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="UTF-8 审稿记录 JSON")
     parser.add_argument("--output", required=True, type=Path, help="离线 HTML 报告的新文件路径")
     args = parser.parse_args()
     try:
-        with args.input.open("rb") as stream:
-            raw = stream.read(MAX_INPUT + 1)
-        if len(raw) > MAX_INPUT:
-            raise ValueError("审稿记录不可超过 2 MiB")
-        data = validate(json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_fields))
+        data = validate(load_review(args.input))
         if args.output.suffix.lower() != ".html":
             raise ValueError("输出文件扩展名应为 .html")
-        content = render(data, args.output.parent, args.input.parent).encode("utf-8")
+        content = render(data, args.output.parent, args.input.parent)
+        validate_report_html(content, data)
         with args.output.open("xb") as output:
-            output.write(content)
+            output.write(content.encode("utf-8"))
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(2, f"无法生成报告：{error}\n")
-    print(f"已生成离线专利审核报告：{args.output}")
+    print(f"已生成离线专利审核报告：{args.output}（锚点、阅读入口和内嵌图片静态检查通过）")
+    if has_incomplete_search(data):
+        print(FINAL_REPLY_REMINDER)
 
 
 if __name__ == "__main__":

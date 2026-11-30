@@ -10,13 +10,22 @@
 
 ## 导出助手
 
-在可用的工作区 Python 环境运行，需要 `python-docx 1.2` 或兼容版本。
+Word 导出与预检依赖支持原生批注的 `python-docx`。在运行脚本的同一 Python 环境安装并使用已验证的版本。
+
+```text
+python -m pip install "python-docx==1.2.0"
+```
 
 Word 修改清单与 HTML 报告使用不同格式。沿用报告意见编号，把经核验的 Word 段落和唯一片段填入 `anchor`，把改法、条件和同步要求整理为 `reference_fix`。只有符合采纳规则的改法才设置为 `adopted` 并按 Word 基线编写正文操作。
 
 ```text
+python scripts/export_review.py 原稿.docx 修改清单.json --check
 python scripts/export_review.py 原稿.docx 修改清单.json --annotated 修改后_批注版.docx --clean 修改后_清洁版.docx
 ```
+
+预检先核对原稿文件的 `source_sha256`，并拦截已有修订、批注或编辑保护的基线。通过后汇总原段定位、重叠替换、重复插入、复杂节点和批注挂载问题。预检只在内存中模拟，允许省略两份输出路径。需要一起核对目标路径时同时给出 `--annotated` 和 `--clean`。
+
+替换段含超链接或域代码时交回 Word 处理，跨段域的结果区也拦截。段内成对的简单书签允许保留，两个边界都须处于替换文字以外或恰好贴在其边缘。跨段书签、不成对、交叠或嵌套书签需人工处理。替换只改对应文字段，插入操作以原正文段落为定位基准。
 
 清单示例：
 

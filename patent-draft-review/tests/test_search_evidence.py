@@ -164,6 +164,86 @@ class SearchEvidenceTests(unittest.TestCase):
             self.assertEqual(bad.returncode, 2)
             self.assertFalse(output.exists())
 
+    def test_excerpt_limits_lifted_only_within_their_scheme(self):
+        for column, comparison in enumerate(self.search["comparisons"], 1):
+            for feature in comparison["features"]:
+                feature.update(status="unverified", reason=f"第 {column} 篇仅核对摘要。")
+                for key in ("location", "quote", "checked_scope"):
+                    feature.pop(key, None)
+            comparison["combination"] = {"status": "unverified", "reason": f"第 {column} 篇组合待查。"}
+        for key in ("novelty", "inventiveness"):
+            self.search[key]["status"] = "partial"
+        next(row for row in self.data["coverage"] if row["section"] == "search")["status"] = "partial"
+        self.data["gaps"].append({"section": "search", "note": "仅有摘要。"})
+        page = render(validate(self.data), ROOT / "examples")
+        region = page.split('id="search-1"', 1)[1].split("</details>", 1)[0]
+        self.assertEqual(region.count('class="feature-matrix"'), 1)
+        self.assertEqual(region.count('class="search-document"'), 2)
+        self.assertIn('scope="col">特征原文及位置</th>', region)
+        self.assertIn('scope="row">组合判断</th>', region)
+        self.assertEqual(region.count('>待核</span>'), 6)
+        self.assertEqual(region.count("第 1 篇仅核对摘要。"), 1)
+        self.assertEqual(region.count("第 2 篇仅核对摘要。"), 1)
+        self.assertNotIn("文献位置及核读范围", region)
+        self.search["comparisons"][0]["features"][0]["checked_scope"] = "摘录中还有本项明确的核读范围。"
+        changed = render(validate(self.data), ROOT / "examples")
+        self.assertIn("摘录中还有本项明确的核读范围。", changed)
+        matrix = changed.split('class="feature-matrix"', 1)[1].split("</table>", 1)[0]
+        self.assertEqual(matrix.count("第 1 篇仅核对摘要。"), 3)
+
+    def test_many_documents_and_multiple_schemes_keep_their_evidence(self):
+        first = self.search["comparisons"][0]
+        alternative = copy.deepcopy(first)
+        alternative["id"] = "D1-S2"
+        alternative["features"][0]["reason"] = "同篇的备选方案有独立的对应理由。"
+        self.search["comparisons"].append(alternative)
+        for i in range(3, 5):
+            ref_id = f"D{i}"
+            self.data["references"].append(dict(id=ref_id, title=f"文献 {ref_id}", note="对照样例", url=f"https://example.com/{ref_id}"))
+            variant = copy.deepcopy(first)
+            variant.update(id=ref_id+"-S1", reference_id=ref_id)
+            self.search["comparisons"].append(variant)
+        page = render(validate(self.data), ROOT / "examples")
+        region = page.split('id="search-1"', 1)[1].split("</details>", 1)[0]
+        self.assertEqual(region.count('class="feature-matrix"'), 2)
+        self.assertEqual(region.count('class="search-document"'), 4)
+        self.assertIn("D1-S2", region)
+        self.assertIn("同篇的备选方案有独立的对应理由。", region)
+        self.assertIn(first["features"][0]["quote"], region)
+        self.assertIn("区别特征与结合依据", region)
+
+    def test_document_cards_remove_repeated_date_only_from_the_heading(self):
+        first, second = self.data["references"]
+        first["title"] = "D1：虚构起点，公开日 2020-01-01，PCT 申请"
+        second["title"] = "D2：虚构方案，授权日 2021-01-01，美国专利"
+        start, alternative = self.search["comparisons"]
+        start["eligibility"] = "公开日 2020-01-01，早于样例有效日。法域资格未进一步核实。"
+        alternative["eligibility"] = "授权公告日 2021-01-01，早于样例有效日。法域资格未进一步核实。"
+        page = render(validate(self.data), ROOT / "examples")
+        for ref, comparison, title in (
+                (first, start, "虚构起点，PCT 申请"), (second, alternative, "虚构方案，美国专利")):
+            anchor = f'<article class="search-document"><h4><a href="#ref-{ref["id"]}"'
+            card = page.split(anchor, 1)[1].split("</article>", 1)[0]
+            heading, body = card.split("</h4>", 1)
+            self.assertTrue(heading.endswith(title))
+            self.assertIn(comparison["eligibility"], body)
+            self.assertIn(ref["title"], page)
+
+    def test_document_cards_keep_nonmatching_or_qualified_dates(self):
+        self.data["references"][0]["title"] = "D1：起点，公开日 2020-01-01，假定授权日 2021-01-01"
+        start = self.search["comparisons"][0]
+        start["eligibility"] = "公开日 2020-01-01，授权公告日 2021-01-01。"
+        other = copy.deepcopy(start)
+        other["id"] = "D1-S2"
+        self.search["comparisons"].append(other)
+        for text in ("公开日 2020-01-02。", "授权公告日 2020-01-01。", "日期尚待核对。"):
+            with self.subTest(eligibility=text):
+                other["eligibility"] = text
+                page = render(validate(self.data), ROOT / "examples")
+                heading = page.split('<article class="search-document"><h4><a href="#ref-D1"', 1)[1].split("</h4>", 1)[0]
+                self.assertIn("公开日 2020-01-01", heading)
+                self.assertIn("假定授权日 2021-01-01", heading)
+
     def test_evidence_text_is_escaped(self):
         self.search["comparisons"][0]["features"][0]["quote"] = '<script>alert("evidence")</script>'
         page = render(validate(self.data), ROOT / "examples")
