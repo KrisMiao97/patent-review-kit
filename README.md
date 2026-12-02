@@ -1,65 +1,83 @@
 # 专利审稿工具包
 
-[GitHub 通用安装包 v0.7.0](https://github.com/KrisMiao97/patent-review-kit/releases/download/v0.7.0/patent-draft-review-v0.7.0.zip) · WorkBuddy 分享页为独立更新渠道。
+审阅专利代理稿或返稿时，这个 Skill 会对照权利要求、说明书和附图，把问题定位到具体段落，写出可以反馈给代理师的批注，并说明在什么条件下可以采用建议改法。
 
-[English](README.en.md) · [版本记录](CHANGELOG.md)
+[看完整审稿报告](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01) · [拿样稿试审](#拿一份样稿试审) · [安装与试用](#安装与试用) · [English](README.en.md)
 
-收到专利代理稿后，逐条核对权利要求、说明书和附图，生成一份可以反馈给代理师的审稿意见。每条意见标明原文位置、证据缺口、建议改法和采纳条件。
+## 审稿示例 · 找出代理稿漏写的控制条件
 
-**[看交互报告](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)** · **[下载虚构样稿和附图](https://github.com/KrisMiao97/patent-review-kit/releases/download/v0.6.1/seedling-box-example.zip)** · **[安装 Skill](#安装与试用)**
+在这份虚构的申请前代理稿里，种苗箱用传感器测量光照，光照不足时自动开灯。
+
+**代理稿原句**　说明书第 [0018] 段
+
+> 照度低于 40 lx 时开启补光灯。照度高于 40 lx 时关闭补光灯。
+
+**给代理师的批注**
+
+> 第 [0018] 段漏写了读数正好等于 40 lx 的情况。请和控制研发核对程序，确认此时是开灯、关灯，还是保持原状态，并把实际动作补进这一段。另请确认刚上电、还没取得第一个有效读数时，灯默认是亮还是灭。
+
+**确认后怎么改**　假如研发核实“正好 40 lx 时关灯，上电等待读数时也关灯”，可以保留原文第一句，把第二句改为下面两句。
+
+> 照度**大于或等于** 40 lx 时关闭补光灯。控制器上电后至首次取得有效照度读数前，补光灯关闭。
+
+图 1 可以核对传感器、控制器和灯的连接关系。具体灯态要由研发依据实际程序或工况记录确认。[查看样稿与图 1](patent-draft-review/examples/seedling-box/draft.md) · [查看审稿意见 EX-01 的两种候选改法](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)
 
 ## 拿一份样稿试审
 
-虚构种苗箱样稿规定照度低于 40 lx 时开灯，高于 40 lx 时关灯。照度正好等于 40 lx 时，灯会怎样动作？图 1 可以用来核对部件位置和连接。控制动作还要回到说明书和研发记录核实。
-
-1. 下载并解压样稿。把 `draft.md` 和 `figure-1.png` 一起提供给助手，保留相对位置。也可以先[查看样稿正文](patent-draft-review/examples/seedling-box/draft.md)。
-2. 在安装了 Skill 的助手里发送以下指令。
+1. [下载虚构样稿与附图](https://github.com/KrisMiao97/patent-review-kit/releases/download/v0.6.1/seedling-box-example.zip)，解压后把 `draft.md` 和 `figure-1.png` 一起交给已安装 Skill 的助手，保留两个文件的相对位置。
+2. 发送下面这段指令。
 
    > 请用 patent-draft-review 审核种苗箱申请前样稿。核对权利要求、说明书和图 1，指出控制条件缺失的工况，引用原文位置，给出需要研发确认的事项及相应改法。只做稿内核查，交付离线 HTML 报告。
 
-3. 打开[预期报告中的 EX-01](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)，检查自己的报告是否找到了等值和首次上电两种工况，是否把图上可见的连接和需要确认的灯态分开记录。
+3. [打开预期报告中的 EX-01](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)，对照自己的报告，看是否找到了等值与首次上电两种工况，以及每种改法对应的研发确认条件。
 
-[![预期报告中的原文位置、等值问题与修改条件](docs/preview.png)](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)
+[![虚构样稿的 EX-01 审稿意见，含说明书位置、判断依据与候选处理方式。](docs/preview.png)](https://krismiao97.github.io/patent-review-kit/report.html#issue-EX-01)
 
-公开试用页汇总样稿、安装方式和交互报告，无需账号或上传文件即可查看。试用材料为虚构示例，审稿范围限于所给稿件。[公开试用页](https://krismiao97.github.io/patent-review-kit/) · [40 lx 英文示例](https://krismiao97.github.io/patent-review-kit/#example-en)
+[公开试用页](https://krismiao97.github.io/patent-review-kit/) 可直接阅读，无需账号或上传文件。本次试审只核对所给稿件和图 1。[40 lx 英文示例](https://krismiao97.github.io/patent-review-kit/#example-en)
+
+## 审稿能交付什么
+
+| 手头的任务 | 报告里能看到什么 |
+| --- | --- |
+| 申请前审稿、复核返稿 | 沿权利要求的引用关系逐条核对限定，列出对应的说明书段落、附图和修改建议。 |
+| 核对技术问题、方案与效果 | 说明方案怎样起作用、效果在哪些条件下成立，把关键证据缺口列在报告首页。 |
+| 选择权利要求的改法 | 比较保守澄清、平衡限定和收窄后备方案，写明适用条件、保护范围取舍和实施例组合依据。 |
+| 使用方审阅第三方专利 | 标明法域、文本版本和证据范围，结合产品事实定位待核问题。 |
+| 核查独立权利要求的检索结果 | 分别记录新颖性、创造性的实际检索范围、证据和缺口。 |
+
+审稿意见以可筛选的离线 HTML 报告交付，可跳转到证据并查看内嵌原图。如需 Word 批注版和清洁版，请提供可编辑的 DOCX，并明确采纳哪些修改。
 
 ## 安装与试用
 
-| 助手 | 安装方式 |
-| --- | --- |
-| Codex | 在要试用的项目目录运行下方命令。Skills CLI 需要 Node.js 22.20 或更新版本。 |
-| WorkBuddy | [在 WorkBuddy 打开专利审稿技能](https://www.workbuddy.cn/share/asset?shareCode=jtohFwwevZecQASf8oE3B6&sig=U4wRdfvbRACI8WNf)。 |
-| 其他支持 Agent Skills 的助手 | 按助手的安装说明导入完整的 [`patent-draft-review/`](patent-draft-review/) 目录。 |
+**Codex**　进入要试用的项目目录，使用 Node.js 22.20 或更新版本运行 Skills CLI。
 
 ```sh
 npx skills add https://github.com/KrisMiao97/patent-review-kit --skill patent-draft-review --agent codex --copy
 ```
 
-生成 HTML 报告需要助手环境可运行 Python 3.10+。审自己的稿件时，提供待审文件、稿件版本、法域和程序阶段。有附图或对比文献时一并提供。需要 Word 批注版和清洁版时，请提供可编辑的 DOCX，并明确采纳哪些修改。 [WorkBuddy 导入说明](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)
+**WorkBuddy**　[打开专利审稿技能](https://www.workbuddy.cn/share/asset?shareCode=jtohFwwevZecQASf8oE3B6&sig=U4wRdfvbRACI8WNf) · [查看导入说明](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market)。分享页独立更新。
 
-## 审稿能交付什么
+**其他支持 Agent Skills 的助手**　[下载 GitHub 通用安装包 v0.7.0](https://github.com/KrisMiao97/patent-review-kit/releases/download/v0.7.0/patent-draft-review-v0.7.0.zip)，或按助手的安装说明导入完整的 [`patent-draft-review/`](patent-draft-review/) 目录。
 
-| 场景 | 交付 |
-| --- | --- |
-| 申请前审稿、复核返稿 | 沿权项引用路径核对限定。逐条记录权利要求原文、说明书支持、附图对应和修改建议。 |
-| 技术问题、方案与效果 | 核对方案如何起作用、效果在哪些条件下成立。把关键缺口放在报告首页。 |
-| 权项改法 | 给出保守澄清、平衡限定和收窄后备的选择。写清适用条件、保护范围取舍和实施例组合依据。 |
-| 使用方审阅第三方专利 | 标明法域、文本版本和证据范围，结合产品技术事实定位待核问题。 |
-| 独立项检索 | 分别记录新颖性与创造性核查的实际检索范围、证据及缺口。 |
-| 报告交付 | 可筛选的离线 HTML，含证据跳转和内嵌原图。满足条件时可另出 Word 批注版与清洁版。 |
+审自己的稿件时，请提供待审文件、稿件版本、法域和程序阶段，有附图、对比文献时一并提供。生成 HTML 报告需要 Python 3.10 或更新版本。[版本记录](CHANGELOG.md)
 
 ## 从记录生成示例报告
 
-从仓库根目录运行。HTML 生成器只需要 Python 3.10+ 和标准库。
+在仓库根目录运行以下命令，用预置审稿记录生成示例 HTML。生成器只需 Python 3.10+ 和标准库。
 
 ```sh
 python patent-draft-review/scripts/render_review.py patent-draft-review/examples/seedling-box/review.json --output demo-local.html
 ```
 
-当前源码版本为 v0.7.0。WorkBuddy 安装包可在本地构建，更新见 [CHANGELOG.md](CHANGELOG.md)。Word 依赖见 [requirements.txt](requirements.txt)，PDF 支持和报告字段见[模板数据说明](patent-draft-review/references/template-schema.md)。
+当前源码版本为 v0.7.0。Word 依赖见 [requirements.txt](requirements.txt)，PDF 支持和报告字段见[模板数据说明](patent-draft-review/references/template-schema.md)。
 
-在仓库根目录构建 WorkBuddy 安装包。命令会检查包内文档引用及脚本路径。
+<details>
+<summary>在本地构建 WorkBuddy 安装包</summary>
+
+在仓库根目录运行。命令会检查包内文档引用及脚本路径。
 
 ```sh
 python tools/package_workbuddy.py downloads/patent-draft-review-workbuddy-v0.7.0.zip
 ```
+
+</details>
