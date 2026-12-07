@@ -2,6 +2,10 @@
 
 所有受支持的 Schema 1 至 5 执行同一规则。新颖性或创造性标为 `reviewed` 前，须填写以下证据。生成器检查记录完整性、引用关系及状态一致性，审稿人回原件核实技术含义和法律判断。
 
+## 权项补检清单
+
+尚有 `partial` 或 `not_run` 的独权可以整理清单。建议在该项 `search[].suggested_terms` 中填中文和英文检索词，例如 `{"zh":["保温盖"],"en":["insulated lid"]}`。两个词表均可省略，每种最多 50 项，每项最多 200 字。按原文术语、已核同义词或可靠译名选择，建议词不代表已经执行检索。旧数据按已有权项要点、特征和原文英文或缩写生成建议；资料不足时明确提示。已有文献仅列本权项的逐文献比对或特征映射所引用的记录。
+
 ## 特征清单与文献方案
 
 每项 `search[]` 的 `features[]` 至少一条，填写唯一 `id`、`text`、`claim_location`。保留权项原句及具体分句位置，包含继承限定、位置、连接、动作、条件和特征间的配合关系。择一方案按实际路径记录。清单完整性须对照原权项复核，程序无法发现输入中从未登记的原文特征。
@@ -67,3 +71,12 @@
 已有证据表、文献目录和原文意见继续保留。本节数据在 HTML 的现有技术章节展开显示，包含特征原文、位置、逐文献对应、完整组合和创造性结合依据。字段按纯文本转义，打印可读。
 
 虚构填写示例为 `examples/search-evidence-input.json`。运行 `python scripts/render_review.py examples/search-evidence-input.json --output abc-review.html` 生成报告。A、B、C 的数据仅用于结构和流程验证。
+
+## 文献出处与同源输出
+
+每篇文献在 references 中只登记一次。新报告对比文献记录应填写 publication_number、source_origin、read_scope 和 feature_mappings。旧记录可沿用既有字段。
+
+- source_origin 的 kind 为 draft_bibliographic 时填 PDF 物理页 page 和 inid "56"。为 draft_paragraph 时填印刷段号 paragraph_label，例如 "0056"，可加 PDF 物理页 page。外部检索记录用 external 并填 location。原稿出处须用同版快照核对对应公开号，渲染时传 --snapshot。
+- read_scope 可选 abstract_only、partial_description、full_claims_and_desc 或 with_drawings。with_drawings 仅表示核读了图，仍不假定全文已读。明确记录实际读过的部分。
+- feature_mappings 用 claim 和 feature_id 关联 search[].features。status 取 disclosed、not_found_in_scope 或 unverified。已核项填写 location、reason，其中 disclosed 必须带 quote。没有完成检索或逐项判断时用 unverified。部分核查的否定意见限于已核部分，还要核对实际结构关系。
+- HTML 与 --matrix-output 均呈现上述逐特征核读记录。在 search.features[].commercial 填 description、product_evidence、alternatives 和 decision，以保留独权矩阵其余列。已核查的新颖性与创造性仍使用方案级证据和组合校验。

@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 import render_review as r
+from causal_review import STATUS, anchor
+from report_static import validate_report_html
 from test_render_review import Document
 
 
@@ -26,6 +28,32 @@ class CausalReviewTests(unittest.TestCase):
         self.data.pop('causal_review')
         with self.assertRaisesRegex(ValueError, 'causal_review'):
             r.validate(self.data)
+
+    def test_causal_record_moves_to_one_issue_drawer_without_a_second_directory(self):
+        self.review["problems"][0]["statement"] = "虚构问题需要逐一回应并保留完整文本。" * 3
+        for status, label in STATUS.items():
+            with self.subTest(status=status):
+                data = copy.deepcopy(self.data)
+                chain = data["causal_review"]["chains"][0]
+                chain["status"] = status
+                if status == "supported":
+                    chain["gaps"] = []
+                    for entry in chain["evidence"]:
+                        if entry["kind"] == "assumption":
+                            entry["kind"] = "inference"
+                source = self.render(data)
+                validate_report_html(source, data)
+                self.assertNotIn('<a href="#causal-review">', source)
+                chain_id = anchor(chain["id"])
+                self.assertEqual(source.count(f'id="{chain_id}"'), 1)
+                evidence_start = source.index(f'id="original-{chain["issues"][0]}"')
+                advice_start = source.index(f'id="edit-{chain["issues"][0]}"')
+                causal_index = source.index(f'id="{chain_id}"')
+                self.assertLess(evidence_start, causal_index)
+                self.assertLess(causal_index, advice_start)
+                self.assertIn(label, source)
+                self.assertIn("分环节依据", source)
+                self.assertIn(self.review["problems"][0]["statement"], source)
 
     def test_all_three_inventories_are_required(self):
         for field in ('targets', 'problems', 'chains'):
@@ -165,7 +193,12 @@ class CausalReviewTests(unittest.TestCase):
         legacy = json.loads((ROOT / 'tests/fixtures/legacy-input.json').read_text(encoding='utf8'))
         for version in (2, 3):
             legacy['schema_version'] = version
-            self.assertIn('技术因果必查未完成', self.render(legacy))
+            without_causal = self.render(legacy)
+            self.assertIn('技术因果必查未完成', without_causal)
+            with_null = {**legacy, 'causal_review': None}
+            rendered = self.render(with_null)
+            validate_report_html(rendered, with_null)
+            self.assertEqual(rendered, without_causal)
 
     def test_not_applicable_needs_reason_and_cannot_hide_claims(self):
         self.review.update(applicability='not_applicable', targets=[], problems=[], chains=[])

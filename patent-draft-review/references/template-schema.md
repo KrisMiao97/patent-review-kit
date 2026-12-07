@@ -33,7 +33,7 @@
 - `evidence[]` 每条含 `link,kind,location,quote,reason`。`link` 为 `problem,mechanism,effect`，三个环节各至少一条。`kind` 为 `document,inference,test,assumption`。写清可复核位置、原文／数据或明确缺件说明，以及该依据支持什么。推断记录事实前提和推理；原稿效果主张不能自证效果。缺件记录用 `assumption`，不得写成事实。
 - `gaps[]` 是具体未决缺口文本数组，`issues[]` 关联现有意见。`supported` 不得含缺口或待验证假设；其他状态必须列缺口，并至少关联一项 `pending` 或 `adopted` 意见。关键缺口至少关联一项高优先级未解决意见。
 
-首页缺口提示和对应关系章节由同一数据生成，不受最多四项待办或三项材料缺口的限制。每条未决链均显示具体缺口，详细记录保持展开，打印及无脚本可读。自动校验只检查字段、覆盖、状态和关联，不检查原文真实性及因果推理质量；后者按 [因果必查](causal-review.md) 回到原件核查。
+未决因果链按稳定意见编号归入原文与图证抽屉。每条详文只存一处，保留 C 编号、工况、条件及证据，打印及无脚本可读。自动校验只检查字段、覆盖、状态和关联，不检查原文真实性及因果推理质量；后者按 [因果必查](causal-review.md) 回到原件核查。
 
 ## 可直接填写的输入模板
 
@@ -80,10 +80,20 @@ python scripts/diff_review.py --old-draft 原稿快照.json --old-review review.
 | --- | --- | --- |
 | `meta[]` | `{label,text}`，如报告修订、审阅立场、法域、申请人及来源、整理人。不得与固定字段审核版本／审核阶段／人工复核重名。 | 只展示固定字段。 |
 | `reviewer` | 人工复核人、日期和状态的事实文本，不以文件已生成推定已复核。 | 显示“未指定，待复核”。 |
+| `meta[]` | 案件标识、文本性质、法域、权利基础完整说明、法律状态来源和材料等均显示在档案内。 | 显示已有固定字段与人工复核状态。 |
+| `case_intro` | 可选的非空文本数组。建议两句，每句 72 个非空白字符以内，超出时提示。 | 省略导读。 |
+| `mechanism_summary` | 可选。`purpose` 为一句产品形态与用途，最多 96 字。`steps` 是三条动作，每条最多 72 字。`claim_scope` 用一句话概括独权主要限定，最多 150 字。可选 `figure` 引用已登记的 `drawing_pages[].file`。若 `figure` 为局部图，可用 `figure_page` 引用同源的另一张已登记完整图页，打印只印完整图页。 | 优先显示旧导读或已有技术说明摘录，完整说明可展开。没有可靠来源时省略。 |
+| `mechanism_summary.modes` | 可选，两个对象，每个填写 `label`、`text`、`figure`，可另填对应完整原页 `figure_page`。图须已在 `drawing_pages` 登记。 | 旧工况记录仅在两个模式名称和图号分别可对应时生成双图，其他情况保留单图或纯文字。 |
+| `claim_index[].text` | 可选，权利要求完整原文。原稿快照与报告登记的 SHA-256 一致时也可载入该项原文。 | 展示已知引用与关联意见，并注明缺少原文。 |
+| `rights_alert` | 可选，最多 96 个非空白字符。仅列影响决策且有来源的权利状态与待核边界。 | 有旧权利提示时只显示待核提示，其余不占首屏。 |
+| `issues[].decision` | `title` ≤ 38、`conclusion` ≤ 100、`next` ≤ 100，各字段单行。`gaps` 一至三条完整短句，每条关键词和内容建议合计 ≤ 65。可选 `area` 取 `technical/writing/claims/prior_art/procedure`，`role` 取 `engineering/agent/procedure`。`causal` ≤ 58、仅入证据区。因果摘要用 → 或 -> 分隔 2～4 个非空段。默认决策卡含编号、标题及标签建议不超过 420 个非空白字符。 | 旧数据显示标明来源的分项标签和处理建议。短文注明摘录，原记录完整保留。 |
+| `actions[].compact_next` | 可选，最多 64 个非空白字符，写一个可执行动作。原 `next` 与理由留存档案。 | 使用原动作的限长摘录。 |
 | `conclusions[]` | `{label,text}`，将 `conclusion` 完整含义拆为易读段落。须保留范围与局限。 | 展示原 `conclusion`。 |
 | `reading_guide[]` | 补充阅读说明的文本段落。程序自动说明编号用途和统一处理进度。 | 保留通用说明。 |
 | `technology[]` | 技术方案的完整说明段落，写安装位置、动作、方向、作用和来源。 | 有权项路径时仅展示路径区。 |
 | `claim_index[]` | `{claim,kind,claim_type,path,summary}`。`kind` 为显示用类型及引用说明。功能性新报告填写结构化 `claim_type`，取 `independent` 或 `dependent`。旧记录可从明确的中英文 `kind` 标签、已登记的同名检索或因果目标核对类型。来源矛盾或类型无法确定时列明权项，补 `claim_type`。每个权项只出现一次，多条择一路径写入 `path`。 | 旧记录仍可输出不含速览的报告。新报告有原文时先登记全部权项，生成器无法识别所有输入栏目均未列出的原文权项。 |
+| `issues[].claims`、`issues[].short_title` | 可选。`claims` 为明确归属的权项名数组，如 `["权 1"]`。`short_title` 用于矩阵及待办，填写 4～12 字的对象和问题状态。 | 仅当 `claims` 缺省时从 `originals[].location` 行首明确的单一“权 N”补充归属。保留实际问题标题，可悬停查看完整意见。 |
+| `search[].issues` | 可选。建议在此填入已登记检索意见的编号，或在对应意见的 `claims` 中列明权项，让报告引用该意见的总判断。 | 检索意见可由明确的权项出处关联。只有确认唯一独权且已登记该项检索时，才对无明确归属的检索意见标“归属推定”。仍无明确归属的检索意见在速览单列。 |
 | `claim_path_note` | 解释该案的继承和替代路径。 | 显示通用累计限定说明。 |
 | `context_issues[]` | 适用于全篇的现有意见编号，列在速览说明里。 | 不额外关联。 |
 | `conditions_intro` | 工况表的适用范围和原文边界。 | 显示通用工况说明。 |
@@ -91,7 +101,7 @@ python scripts/diff_review.py --old-draft 原稿快照.json --old-review review.
 | `references[]` | `{id,title,note,url}`。`title` 含完整公开号、主体、日期及文献性质；`note` 含实际核读位置、公开内容和资格边界。 | 不生成独立文献目录，已有检索正文仍保留。 |
 | `issues[].reference_ids[]` | 引用 `references[].id`；该条意见先展示文献身份，再跳到文献与日期记录。 | 无附加文献入口。 |
 | `search_common` | 已实际执行的共同范围、日期、词式及局限。 | 使用原独权行内 `scope`。 |
-| `search[].focus` | 每项独权的检索重点。有一项填写则所有独权行都要填，并同时填 `search_common`。原 `scope` 仍存源数据供复核，展示范围由 `search_common + focus` 承担，人工核对不能删掉必要限制。 | 表头保持“检索来源及范围”，展示 `scope`。 |
+| `search[].focus` | 建议写明每项独权的待核问题。有一项填写则所有独权行都要填，并同时填 `search_common`。原 `scope` 仍存源数据供复核，展示范围由 `search_common + focus` 承担，人工核对不能删掉必要限制。 | 摘要表以“检索范围”为表头，展示 `scope`。 |
 | `search_log[]` | `{label,text}`，日期、来源、分类、检索式、命中、实际核读和复核记录；未知如实填写。 | 不补造记录表。 |
 | `figure_notes[]` | `{label,text,source}`，标号冲突等补充核查记录。 | 只展示逐图表与原图。 |
 | `drawing_pages[]` | `{file,label,source}`，输入 JSON 所在目录内的 PNG/JPEG 相对路径、图号标签、原件版本与页码。禁止路径越界和活动 SVG。每张最多 16 MiB、合计 64 MiB；优先在保真前提下压缩并目视复核。 | 不生成原图占位；附图覆盖状态仍应说明是否已实际核读。 |

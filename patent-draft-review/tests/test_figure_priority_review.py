@@ -67,3 +67,25 @@ class FigurePriorityReviewTests(unittest.TestCase):
         data["figure_audit"]["views"][0].update(status="unread", marks=[], reason="尚未看图")
         with self.assertRaisesRegex(ValueError, "缺图或未看清"):
             validate(data)
+
+    def test_text_label_may_omit_note_while_unclear_needs_note_and_issue(self):
+        data = self.inputs()
+        mark = {"mark": "电流", "target": "横轴文字", "status": "text_label"}
+        data["figure_audit"]["views"][0]["marks"].append(mark)
+        self.assertIn("横轴文字", render(validate(data), ROOT / "examples"))
+        mark["status"] = "unclear"
+        with self.assertRaisesRegex(ValueError, "marks.note"):
+            validate(data)
+        mark["note"] = "待看原图"
+        with self.assertRaisesRegex(ValueError, "须关联一条意见"):
+            validate(data)
+
+    def test_existing_match_and_unlocated_legend_guards_still_apply(self):
+        data = self.inputs()
+        data["figure_audit"]["views"][0]["marks"][1]["legend_mark"] = None
+        with self.assertRaisesRegex(ValueError, "不能标一致"):
+            validate(data)
+        data = self.inputs()
+        data["figure_audit"]["legend"].append({"mark": "90", "name": "外壳", "source": "[0001]"})
+        with self.assertRaisesRegex(ValueError, "未找到对应图的原因"):
+            validate(data)

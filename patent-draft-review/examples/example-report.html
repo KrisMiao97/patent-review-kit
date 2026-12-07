@@ -2,368 +2,1124 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f9f6">
   <title>种苗箱控制方案（虚构填写示例）｜专利审核报告</title>
   <style>:root {
   color-scheme: light;
-  --bg: #f4f7fb;
+  --canvas: #f8f9f6;
+  --ink: #202e2b;
+  --muted: #586962;
+  --accent: #235e50;
+  --line: #e2e8e5;
+
+  --warning: #f6f0e4;
+  --warn-ink: #674819;
   --paper: #fff;
-  --ink: #14243b;
-  --muted: #4b5e75;
-  --blue: #204e92;
-  --line: #d9e2ed;
-  --soft: #edf4ff;
-  font: 16px/1.7 "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --wash: #f0f4ef;
+  --mark-high: #b96561;
+  --mark-medium: #b28a3b;
+  --mark-low: #7d8b82;
+  --measure: 70ch;
+  --nav-height: 48px;
+  --serif: "Noto Serif SC", "SimSun", serif;
+  --mono: Consolas, "Courier New", monospace;
 }
+
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); }
+body {
+  margin: 0;
+  font: 16px/1.65 "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  font-weight: 420;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background: var(--canvas);
+}
 [hidden] { display: none !important; }
-a { color: var(--blue); text-underline-offset: .2em; }
-a:hover { color: #13386d; }
-:focus-visible { outline: 3px solid #2867bc; outline-offset: 4px; }
-.container { width: min(1120px, calc(100% - 48px)); margin-inline: auto; }
+a { color: var(--accent); text-underline-offset: .18em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+[id] { scroll-margin-top: calc(var(--nav-height) + 18px); }
 h1, h2, h3, h4, h5, p, dl, dd { margin: 0; }
-h1, h2, h3, p, li, td, dd, a { overflow-wrap: anywhere; }
-h2 { font-size: 1.45rem; line-height: 1.35; }
-h3 { font-size: 1.28rem; line-height: 1.45; }
-h4 { font-size: .88rem; color: var(--blue); margin-bottom: 8px; }
-.skip { position: absolute; top: 10px; left: 20px; z-index: 5; padding: 8px 16px; background: white; transform: translateY(-150%); }
-.skip:focus { transform: none; }
-.hero { background: #122742; color: white; padding: 30px 0 24px; }
-h1 { font-size: clamp(1.85rem, 5vw, 2.8rem); letter-spacing: -.025em; line-height: 1.2; margin-bottom: 16px; }
+h1, h2, h3, p, li, td, th, dd, a, summary { overflow-wrap: anywhere; }
 
-.patent-meta { display: flex; flex-wrap: wrap; gap: 8px 26px; }
-.patent-meta > div { display: flex; flex-wrap: wrap; gap: 2px 7px; min-width: 0; max-width: 100%; font-size: .82rem; }
-.patent-meta dt { color: #bfd0e8; }
-.patent-meta dd { min-width: 0; font-weight: 700; font-variant-numeric: tabular-nums; white-space: pre-wrap; }
-.navigation { position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--line); }
-.navigation .container { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; }
-.navigation a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; font-weight: 700; font-size: .88rem; white-space: nowrap; }
-.navigation a:hover, .navigation a:focus-visible { text-decoration: underline; }
-.navigation a[aria-current="location"] { box-shadow: inset 0 -3px #4476bb; color: #122742; }
-section, .issue, .original, .related, .related-records, .legal, .edits, #main { scroll-margin-top: calc(var(--nav-height, 89px) + 18px); }
-main { padding-block: 22px 28px; }
-.overview { display: grid; grid-template-columns: 1fr 1.25fr; align-items: start; gap: 14px; }
-.panel, .issue, table { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
-.summary, .priority { padding: 19px 22px; min-width: 0; }
-.summary h2 { margin-block: 4px 8px; }
-.summary p, .intro { color: var(--muted); }
-
-.gaps { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
-.section-head { display: flex; align-items: center; justify-content: space-between; gap: 0 10px; flex-wrap: wrap; }
-.section-head h4 { margin: 0; }
-.gaps h3 { font-size: .95rem; }
-.gaps ul { list-style: none; padding: 0; margin: 0; color: var(--muted); font-size: .87rem; }
-.gaps li + li { margin-top: 3px; }
-.gaps a, .return-link { display: inline-flex; min-height: 44px; align-items: center; font-size: .82rem; }
-.priority h2 { font-size: 1.02rem; }
-.priority ul { margin: 6px 0 0; padding: 0; list-style: none; }
-.priority li { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
-.priority li:last-child { border: 0; }
-.priority a:hover { text-decoration: underline; }
-.priority a { flex: 1; display: flex; align-items: center; min-width: 0; min-height: 44px; padding-block: 5px; text-decoration: none; line-height: 1.45; font-weight: 700; }
-.priority .action-link { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); align-items: baseline; padding-block: 6px; }
-.action-link > b { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
-.action-link small { font-weight: 400; line-height: 1.4; margin-top: 2px; }
+h1 {
+  font: 700 51px/1.24 var(--serif);
+  letter-spacing: .035em;
+  color: #1d332b;
+  margin: 2px 0 5px;
+}
+h2 {
+  font: 680 29px/1.42 var(--serif);
+  letter-spacing: .015em;
+  color: #24372e;
+}
+h3 { font-size: 1.14rem; line-height: 1.5; }
+h4 { font-size: .94rem; color: var(--accent); margin-block-end: 5px; }
+.container { width: min(1192px, calc(100% - 132px)); margin-inline: auto; min-width: 0; }
+.copy, blockquote, .issue-summary, .decision-block, .issue-next, .issue-causal,
+.reference-list p, .causal-chain :is(p, li, dd), .candidate-text, .amendment p,
+.review-extra > p, .mechanism-card p, .issue-drawer p, .issue-drawer li { max-width: var(--measure); }
+.copy, .candidate-text { white-space: pre-wrap; }
+small, .location, .sub, .intro, .reading-note { color: var(--muted); }
+small, .location, .sub { display: block; font-size: 13px; }
+.reading-note { font-size: 13px; margin-block: 8px; }
 .keep { white-space: nowrap; }
-.section { margin-top: 34px; }
-.section > h2 { margin-bottom: 9px; }
-.intro { margin-bottom: 12px; }
-.toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
-.toolbar label { display: grid; gap: 3px; min-width: 0; max-width: 100%; font-size: .81rem; color: var(--muted); font-weight: 700; }
-button, select, input { font: inherit; font-size: .91rem; color: var(--ink); min-height: 44px; border: 1px solid #aabbd0; border-radius: 7px; padding: 6px 10px; background: var(--paper); }
-input { width: 15em; max-width: 100%; }
-select { min-width: 0; max-width: min(19em, 100%); }
-button { cursor: pointer; }
-button:hover { background: var(--soft); }
-output { align-self: flex-end; min-height: 44px; display: flex; align-items: center; font-size: .84rem; color: var(--muted); }
-.empty { padding: 12px 16px; border: 1px dashed #aabbd0; border-radius: 8px; background: var(--paper); }
-.issue-list { display: grid; gap: 16px; }
-.issue { padding: 21px 24px; }
-.issue:target { border-left: 3px solid #4476bb; }
-.issue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .82rem; color: var(--muted); }
-.issue-meta b { color: var(--blue); font-variant-numeric: tabular-nums; }
-.filter-exception { color: #754510; }
-.chip { display: inline-block; border-radius: 6px; padding: 2px 7px; background: #edf2f8; color: #344b66; font-size: .76rem; font-weight: 700; line-height: 1.55; }
-.chip.high, .chip.danger { color: #852e28; background: #fbe9e6; }
-.chip.medium, .chip.partial, .chip.unclear, .chip.warn { color: #754510; background: #faeedb; }
-.chip.reviewed, .chip.seen, .chip.supported, .chip.good { color: #195847; background: #e5f3ee; }
-.issue-heading { margin-block: 5px 4px; }
-.issue-summary { color: var(--muted); font-size: .93rem; }
-.issue-jumps { display: flex; gap: 0 12px; flex-wrap: wrap; font-size: .83rem; margin-bottom: 5px; }
-.issue-jumps a { display: inline-flex; align-items: center; min-height: 44px; }
-.issue-reading { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.issue ul, .issue ol { padding: 0; margin: 0; list-style: none; }
-.original { padding: 13px 15px; background: #f5f7fb; border-radius: 8px; }
-.original li + li, .legal li + li, .edits li + li { margin-top: 9px; }
-.location, .sub, small { display: block; color: var(--muted); font-size: .83rem; }
-.original blockquote + .location { margin-top: 7px; }
-blockquote { margin: 2px 0 0; border-left: 2px solid #a9bdd8; padding-left: 9px; color: #263b55; }
-.finding { padding-block: 12px; }
-.related { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; background: #f5f8fc; }
-.related summary { min-height: 44px; padding: 10px 12px; cursor: pointer; color: var(--blue); font-weight: 700; }
-.related summary span { margin-inline-start: 6px; font-size: .82rem; color: var(--muted); font-weight: 400; }
-.related-content { padding: 0 12px 6px; }
-.related h5 { font-size: .88rem; color: var(--blue); margin: 10px 0 5px; }
-.related-table th:first-child { width: 18%; }
-.legal { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-.legal li p, .edits li p { margin-top: 2px; }
-.legal strong, .edits strong { font-size: .93rem; }
-.edits { margin-top: 14px; padding: 13px 15px; border-radius: 8px; background: var(--soft); }
-.edits ol { counter-reset: edits; }
-.edits li { position: relative; counter-increment: edits; padding-left: 26px; }
-.edits li::before { content: counter(edits); position: absolute; left: 0; top: 3px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #dceaff; color: #204e92; font-size: .74rem; font-weight: 700; }
-.stage-note { color: #344d72; font-size: .87rem; line-height: 1.5; padding-block: 4px; }
-.stage-note b { display: inline-block; background: #dce9fb; color: #1c4584; padding: 1px 5px; border-radius: 4px; }
-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; overflow: hidden; table-layout: fixed; }
-th, td { vertical-align: top; padding: 10px 12px; }
-th { background: var(--soft); font-size: .82rem; color: #304e78; }
-td { font-size: .89rem; border-top: 1px solid var(--line); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: fixed; z-index: 10; top: 8px; left: 12px; padding: 8px 14px; background: var(--paper); transform: translateY(-160%); }
+.skip:focus { transform: none; }
+
+.report-mast { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.report-label { color: var(--accent); font-size: 12px; font-weight: 700; margin-bottom: 5px; }
+.hero-intro { color: var(--muted); max-width: var(--measure); margin-top: 8px; }
+.report-totals {
+  display: flex;
+  gap: 30px;
+  text-align: left;
+}
+.report-totals > div + div { border-left: 1px solid var(--line); padding-left: 30px; }
+.report-totals > div { display: flex; flex-direction: column-reverse; }
+.report-totals dt {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.report-totals dd {
+  font: 500 36px/1.3 Georgia, var(--serif);
+  color: #2f4538;
+}
+.mx-warning { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 18px; padding: 8px 14px; background: var(--warning); border-block: 1px solid var(--line); color: var(--warn-ink); }
+.hero-warning { flex: 1 1 24em; font-size: 13px; }
+.mx-warning strong, .hero-task strong { margin-inline-end: .5em; }
+.mx-warning a { color: inherit; font-weight: 700; min-height: 32px; display: inline-flex; gap: 8px; align-items: center; }
+.hero-task { display: none; padding-top: 8px; font-size: 13px; color: var(--muted); }
+.hero-task a { font-weight: 700; }
+
+main { padding-block: 26px 42px; }
+.navigation { position: sticky; top: 0; z-index: 4; background: var(--canvas); border-block: 1px solid var(--line); margin-block: 24px 12px; overflow-x: auto; scrollbar-width: thin; }
+.navigation > div { display: flex; gap: 14px; width: max-content; }
+.navigation a { display: flex; align-items: center; min-height: 44px; padding-inline: 8px; text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.navigation a:hover { text-decoration: underline; }
+.navigation a[aria-current] { color: var(--accent); box-shadow: inset 0 -2px var(--accent); }
+.section { margin-block: 28px 10px; min-width: 0; }
+.section > h2 { margin-bottom: 12px; }
+.intro { margin-bottom: 10px; }
+#overview-title { border-top: 2px solid var(--ink); margin-block: 18px 8px; padding-top: 8px; }
+footer { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; }
+
+.table-wrap, .reading-sections, .priority-group, .issue-lead, .issue-body { min-width: 0; }
+table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--wash); color: var(--ink); font-size: 13px; }
+td { font-size: .89rem; }
 td p { margin-block: 3px; }
 .cell-label { display: none; }
-.table-wrap .issue-link { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; margin-inline-end: 3px; padding-inline: 6px; font-weight: 700; }
-.coverage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-footer { display: flex; justify-content: space-between; gap: 8px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
-footer a, .section-link { display: inline-flex; align-items: center; min-height: 44px; }
-@media screen and (max-width: 780px) {
-  .overview, .issue-reading { grid-template-columns: 1fr; gap: 10px; }
-  .finding { padding-block: 4px; }
-  table, tbody { display: block; border: 0; background: transparent; border-radius: 0; overflow: visible; }
-  thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
-  tr { display: block; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; margin-bottom: 8px; }
-  td { display: grid; grid-template-columns: minmax(6.3em, 24%) minmax(0, 1fr); gap: 6px; border: 0; padding: 4px 0; }
-  .cell-label { display: block; color: var(--muted); font-weight: 700; font-size: .79rem; }
-}
-@media screen and (max-width: 520px) {
-  .container { width: calc(100% - 28px); }
-  .hero { padding: 14px 0 12px; }
-  h1 { margin-bottom: 10px; font-size: clamp(1.32rem, 5.7vw, 1.65rem); }
-  .patent-meta { gap: 4px 12px; }
-  .navigation .container { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; text-align: center; }
-  .navigation a { justify-content: center; white-space:normal; line-height:1.35; padding:6px 2px; }
-  section, .issue, .original, .related, .related-records, .legal, .edits, #main { scroll-margin-top: calc(var(--nav-height, 89px) + 18px); }
-  main { padding-top: 14px; }
-  .section { margin-top: 26px; }
-  .summary, .priority, .issue { padding: 14px; }
-  .summary p { font-size: .93rem; line-height: 1.5; }
-  .summary h2 { font-size: 1.25rem; margin-block: 2px 5px; }
-  .issue h3 { font-size: 1.15rem; }
-  .issue-heading { margin-bottom: 2px; }
-  .coverage { grid-template-columns: 1fr; }
-  .toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .toolbar .search-control { grid-column: 1/-1; }
-  input { width: 100%; }
-  select { width: 100%; }
-}
-@media print {
-  :root { font-size: 11pt; }
-  body { background: white; }
-  .container { width: 100%; }
-  .hero { background: white; color: var(--ink); padding: 0; }
-  .hero dt { color: var(--muted); }
-  .navigation, .toolbar, .skip, .filter-empty, .issue-jumps, .related, .return-link, .filter-exception { display: none !important; }
-  .overview, .issue-reading, .coverage { display: block; }
-  .issue, .panel, .coverage-row { box-shadow: none; }
-  .issue h3, .issue h4, h2 { break-after: avoid; }
-  .issue li, tr { break-inside: avoid; }
-  .issue[hidden] { display: block !important; }
-  tr[hidden] { display: revert !important; }
-}
-@page { margin: 13mm; }
-
-.copy { white-space: pre-wrap; overflow-wrap: anywhere; }
-.chip { max-width: 100%; overflow-wrap: anywhere; }
-.priority .chip { flex: none; }
-.original, .finding, .coverage-row, .table-wrap { min-width: 0; }
-.coverage-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 10px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 9px; }
-.coverage-row .chip { flex: none; }
-.section-link { font-weight: 700; }
-.filter-empty { margin-bottom: 10px; }
-
+.decision-queue th:nth-child(1) { width: 11%; }
+.decision-queue th:nth-child(2) { width: 21%; }
+.decision-queue th:nth-child(3) { width: 19%; }
 .matrix th:nth-child(1) { width: 11%; }
-.matrix th:nth-child(2) { width: 27%; }
-.matrix th:nth-child(3) { width: 19%; }
+.matrix th:nth-child(2) { width: 26%; }
+.matrix th:nth-child(3) { width: 20%; }
 .matrix th:nth-child(5) { width: 13%; }
-.figure-table th:nth-child(1) { width: 20%; }
-.figure-table th:nth-child(3) { width: 16%; }
-.search-table th:nth-child(1) { width: 13%; }
+.matrix .claim-group-start td { border-top: 2px solid var(--line); }
+.figure-table th:first-child, #conditions th:first-child { width: 20%; }
+.figure-table th:nth-child(3), #conditions th:nth-child(3) { width: 16%; }
+#claim-overview th:first-child { width: 18%; }
+#claim-overview th:nth-child(2) { width: 30%; }
 .delivery-table th:nth-child(1) { width: 26%; }
 .delivery-table th:nth-child(2) { width: 16%; }
-@media print {
-  .coverage-row { margin-bottom: 5px; break-inside: avoid; }
-  .table-wrap .issue-link { min-height: 0; padding: 0; }
-  th, td { padding: 5px; font-size: 9pt; }
-}
-  
-      .review-extra{padding:1rem;border:1px solid #cbd5e1;border-radius:12px;background:#f8fafc;margin:1rem 0}
-      .review-extra summary{font-weight:700;cursor:pointer}.review-extra ul{padding-inline-start:1.25rem}
-      .review-extra li{margin:.5rem 0}.review-extra li small{margin-left:.4rem;color:#475569}
-      .review-extra li p{margin:.25rem 0 .85rem}
-      .review-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:1rem;margin-top:1rem}
-      .review-gallery figure{margin:0}.review-gallery img{width:100%;height:auto;border:1px solid #cbd5e1;background:white}
-      h1{letter-spacing:normal}
-      h4{font-size:.97rem;font-weight:700}
-      .reading-note{font-size:.82rem;color:var(--muted);margin-bottom:8px}
-      .conclusion-points p+p{margin-top:10px}
-      .conclusion-points b{display:block;color:var(--ink)}
-      .chip.neutral{color:#344b66;background:#edf2f8}
-      #mechanism>p{max-width:56rem;margin-bottom:12px}
-      #mechanism .term-note{font-size:.88rem;color:var(--muted)}
-      .document-key{padding:10px 14px;margin:4px 0 12px;background:#f5f7fb;border-radius:8px;font-size:.87rem}
-      .document-key a{display:block;margin-top:4px}
-      #drawing-pages,#reference-patents{margin-top:18px}
-      #drawing-pages,#reference-patents,#reading-guide{scroll-margin-top:calc(var(--nav-height,89px) + 18px)}
-      .legal summary{cursor:pointer;font-weight:700;color:var(--blue);padding-bottom:8px}
-      .legal-body{padding:5px 0 10px}
-      
-      .gaps b{display:block;margin-top:6px}
-      .context-links{margin-bottom:12px}
-      
-      .matrix blockquote{overflow-wrap:break-word;word-break:normal} .original blockquote{overflow-wrap:break-word;word-break:normal}
-      @media screen and (max-width:520px){.navigation a{font-size:.79rem}}
-      @media print{.review-extra{break-inside:auto}.review-gallery{grid-template-columns:repeat(3,1fr)}
-      .legal summary{display:block}#reading-guide{break-inside:avoid}}
-    
-      :root{--nav-height:89px}@media(min-width:1101px){:root{--nav-height:45px}}
-      .legal summary .chip{margin-left:10px;vertical-align:middle;font-size:.78rem}
-      .overview-extra{grid-column:1/-1;margin:0}.overview-extra summary h3{display:inline;font-size:1rem}
-      .overview-extra>p{margin:12px 0;max-width:52rem}
-      .matrix tr.claim-group-start td{border-top:2px solid #a7bdd8}
-      .summary p,.issue-summary,.finding p{max-width:42rem}
-      .edits .copy{max-width:48rem}.search-scope>p{max-width:56rem}
-      #reference-patents,.search-scope{margin:0}#search h3{margin:22px 0 10px}
-      #search h3+details.review-extra{margin-top:0}
-      .search-scope th:first-child{width:24%}
-      #conditions th:first-child{width:22%}#conditions th:nth-child(3){width:16%}
-      #claim-overview th:first-child{width:18%}#claim-overview th:nth-child(2){width:30%}
-      #claim-overview th:nth-child(3){width:52%}
-      #claim-overview{scroll-margin-top:calc(var(--nav-height,89px) + 18px)}
-      #claim-overview td a{display:inline-block;min-height:44px;line-height:44px;padding:0 3px}
-      .coverage-note{display:block;margin-top:5px;color:var(--muted)}
-      .delivery-table th:nth-child(3){width:24%}.priority li{break-inside:avoid}
-      .reading-note{margin:8px 0 10px}
-      .print-evidence-links{display:none}
-      @media print{.print-evidence-links{display:block;font-size:9pt;color:#475569;margin:8px 0}}
-      @media screen and (max-width:780px){
-        .matrix tr.claim-group-start{border-top:3px solid #a7bdd8;margin-top:22px}
-        .matrix tr.claim-group-start td{border-top:0}
-        .legal summary .chip{margin:5px 0 0 8px;white-space:normal}
-      }
-    
-/* Shared content components: titles, evidence reading and print preservation. */
-.amendment{border-top:2px solid #a7bdd8;padding-top:20px;margin-top:28px;min-width:0}
-.amendment,.amendment-sources li{scroll-margin-top:calc(var(--nav-height,89px) + 18px)}
-.amendment p,.candidate-text{max-width:56rem;overflow-wrap:anywhere}
-.candidate-text{white-space:pre-wrap;border-left:3px solid #3b74ac;padding:14px 18px;background:#f0f6fc;margin:16px 0}
-.amendment-sources{padding-left:24px}.amendment-sources li{margin:16px 0}
-.amendment a{display:inline-flex;align-items:center;min-height:36px}
-.amendment th:first-child{width:10%}.amendment th:nth-child(2){width:45%}
-.claim-actions ul{padding-left:24px;max-width:56rem}.claim-actions li{margin:8px 0;overflow-wrap:anywhere}
-.combination-basis{border-left:3px solid #a7bdd8;padding-left:16px;margin-top:20px;min-width:0}
-.candidate-check{color:#385674;overflow-wrap:anywhere}
-@media print{.amendment{break-inside:auto}.candidate-text{background:none}.amendment-sources li{break-inside:auto}}
-.reference-list{list-style:none;padding:0}.reference-list li+li{margin-top:16px}
-.reference-list li{scroll-margin-top:calc(var(--nav-height,89px) + 18px)}
-.reference-list a{display:inline-flex;align-items:center;min-height:44px}
-.reference-list p{max-width:56rem}.review-extra>p{margin-top:10px}
-.review-extra summary h3{display:inline;font-size:1rem}
-#drawing-pages h3{margin:22px 0 10px}.review-gallery figcaption{font-size:.85rem;color:var(--muted)}
-.reading-note{font-variant-numeric:tabular-nums}
-@media print{
-  .overview-links,.edits>.return-link{display:none}
-  .review-gallery{display:block}.review-gallery figure{break-inside:avoid;margin:10mm 0}
-  .review-gallery img{display:block;width:auto;max-width:100%;max-height:225mm;margin:auto}
-  .review-extra summary{list-style:none}.review-extra summary::marker{content:""}
-  #claim-overview td a{min-height:0;line-height:inherit}
+.delivery-table th:nth-child(3) { width: 24%; }
+.search-table th:first-child { width: 14%; }
+.amendment th:first-child { width: 12%; }
+.issue-link, .section-link { font-weight: 700; }
+.claim-issue-pill { display: inline-flex; align-items: center; min-height: 32px; border: 1px solid var(--line); background: var(--wash); border-radius: 3px; padding: 0 6px; margin: 2px; font-weight: 700; }
+.toolbar, .issue-controls, .priority-pills { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
+.toolbar { margin-bottom: 10px; }
+.toolbar label { display: grid; font-size: 13px; color: var(--muted); min-width: 0; max-width: 100%; }
+button, select { font: inherit; font-size: 13px; min-height: 38px; padding: 3px 9px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 4px; max-width: 100%; }
+button { cursor: pointer; }
+button:hover, button[aria-pressed="true"] { background: var(--wash); }
+button:disabled { opacity: .65; cursor: default; }
+output { font-size: 13px; color: var(--muted); }
+.empty { border: 1px dashed var(--line); padding: 9px 13px; }
+.issue-controls { justify-content: space-between; }
+.issue-toggle { border: 0; color: var(--accent); text-decoration: underline; text-underline-offset: .18em; }
+
+.priority-group > h3 { margin-block: 16px 7px; font-size: .94rem; color: var(--muted); }
+.issue { border-bottom: 1px solid var(--line); padding: 14px 10px; }
+.issue:target { outline: 2px solid var(--accent); outline-offset: -2px; }
+.issue-identity, .issue-lead { display: block; }
+.issue-identity { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 5px; margin-bottom: 6px; }
+.issue-number { font: 700 .98rem/1.4 var(--mono); color: var(--accent); overflow-wrap: anywhere; }
+.issue-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted); font-size: 12px; }
+.issue-area, .issue-role, .chip { padding: 1px 6px; border-radius: 3px; background: var(--wash); color: var(--ink); }
+.chip { display: inline-block; font-size: 12px; font-weight: 700; }
+.chip.high, .chip.danger { color: #812f2b; background: #faece8; }
+.chip.medium, .chip.partial, .chip.unclear, .chip.warn { color: var(--warn-ink); background: var(--warning); }
+.chip.reviewed, .chip.seen, .chip.supported, .chip.good { color: var(--accent); background: var(--wash); }
+.issue-line { display: block; font-size: 1.14rem; font-weight: 700; line-height: 1.5; }
+.issue-summary { display: block; margin-block: 5px 10px; }
+.issue-summary > strong { display: block; font-size: 12px; color: var(--muted); }
+.issue-summary small { display: inline; }
+.decision-block { margin-block: 9px; }
+.decision-block h4 { margin: 0; }
+.decision-block ul { margin: 2px 0; padding-inline-start: 1.35em; }
+.issue-next { background: var(--wash); border-inline-start: 2px solid var(--accent); padding: 8px 11px; margin-block: 8px 12px; }
+summary { cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+.issue-fold > summary { padding-block: 2px; }
+.issue-evidence, .issue-edits, .review-extra { border-top: 1px solid var(--line); margin-block: 7px; }
+.issue-evidence > summary, .issue-edits > summary, .review-extra > summary, .search-detail-fold > summary { padding-block: 8px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere; }
+.issue-drawer { padding-block: 5px 12px; }
+.issue-drawer h4 { margin-top: 9px; }
+.issue-drawer :is(ul, ol), .review-extra ul { padding-inline-start: 1.3em; }
+.issue-drawer li + li, .review-extra li + li { margin-top: 6px; }
+blockquote, .candidate-text { margin: 4px 0; padding: 4px 10px; border-inline-start: 2px solid var(--line); }
+.legal, .record-links, .causal-chain, .amendment, .combination-basis { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 14px; }
+.reference-list { list-style: none; padding: 0; }
+.reference-list li + li { margin-top: 12px; }
+#search h3 { margin-block: 14px 5px; }
+.search-detail-fold { padding-inline: 9px; border: 1px solid var(--line); margin-block: 6px; }
+.stage-note { font-size: .88rem; color: var(--warn-ink); background: var(--warning); padding: 5px 8px; }
+.causal-alert, .candidate-text { background: var(--wash); padding: 8px 11px; }
+.causal-facts dt, .archive-meta dt { color: var(--accent); font-weight: 700; }
+.causal-facts dd, .archive-meta > div { margin-block: 4px 8px; }
+.review-extra summary h3 { display: inline; font-size: 1rem; }
+.review-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 12px; }
+.review-gallery figure { min-width: 0; margin: 0; }
+.review-gallery img { width: 100%; height: auto; border: 1px solid var(--line); }
+.review-gallery figcaption { font-size: 13px; color: var(--muted); }
+.drawing-image { overflow: auto; }
+figure:has(.drawing-zoom[open]) { grid-column: 1 / -1; }
+figure:has(.drawing-zoom[open]) img { width: max(100%, 840px); max-width: none; }
+.coverage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-block: 10px; }
+.coverage-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 7px; padding: 6px; border-bottom: 1px solid var(--line); }
+.coverage-row .chip { flex: none; }
+.print-fold-note, .print-evidence-links { display: none; }
+
+@media screen and (max-width: 780px) {
+  .container { width: calc(100% - 32px); }
+  .hero-task { display: block; }
+  .report-mast { gap: 10px; margin-bottom: 9px; }
+  .report-totals { gap: 9px; }
+  .mx-warning { padding: 6px 9px; font-size: 13px; }
+  .mx-warning a { min-height: 24px; }
+  table:not(.mx-plot, .feature-matrix), table:not(.mx-plot, .feature-matrix) tbody { display: block; }
+  table:not(.mx-plot, .feature-matrix) thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  table:not(.mx-plot, .feature-matrix) tr { display: block; padding: 4px 7px; border-bottom: 1px solid var(--line); }
+  table:not(.mx-plot, .feature-matrix) td { display: grid; grid-template-columns: minmax(5em, 26%) minmax(0, 1fr); gap: 8px; padding: 3px 0; border: 0; }
+  .cell-label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .mechanism-work { grid-template-columns: minmax(0, 1fr) minmax(0, 94px); }
+  .coverage, .review-gallery { grid-template-columns: minmax(0, 1fr); }
+  .navigation > div { gap: 7px; }
 }
 
-/* Required causal evidence remains visible on screen, print and without JS. */
-.causal-alert{border-left:4px solid #b57522;background:#fff8ea;padding:14px 16px;margin:12px 0 20px;overflow-wrap:anywhere}
-.causal-alert ul{padding-left:22px}.causal-alert li+li{margin-top:8px}
-.causal-chain{border-top:2px solid #b7cce0;margin-top:24px;padding-top:18px;min-width:0;scroll-margin-top:calc(var(--nav-height,89px) + 18px)}
-.causal-chain p,.causal-chain li,.causal-chain dd{max-width:62rem;overflow-wrap:anywhere}
-.causal-facts dt{font-weight:650;color:var(--blue);margin-top:12px}.causal-facts dd{margin:4px 0 12px}
-.causal-chain blockquote{margin:8px 0;padding:10px 14px;border-left:3px solid #a7bdd8;background:var(--soft)}
-@media print{.causal-alert,.causal-chain{display:block!important}.causal-chain{break-inside:auto}.causal-alert{background:none}}
+@media (forced-colors: active) {
+  .mx-mark { forced-color-adjust: none; background-color: CanvasText; color: CanvasText; }
+  .mx-mark.low { background: Canvas; }
+}
+
+.brand {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--accent);
+}
+.brand .container,.mx-tools,.photo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.brand .container {
+  min-height: 49px;
+}
+.brand span,.report-label {
+  font-family: var(--mono);
+}
+.hero {
+  padding: 21px 0 18px;
+}
+.report-mast {
+  align-items: center;
+}
+
+.hero .hero-intro {
+  font-size: 13px;
+}
+.mx-warning {
+  border: 1px solid #e5d9b4;
+  border-radius: 5px;
+}
+.navigation {
+  margin: 0;
+  background: var(--paper);
+}
+.navigation>.container {
+  width: min(1192px, calc(100% - 132px));
+  gap: 39px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.navigation a {
+  padding: 0;
+  flex: none;
+}
+
+.section, #todo, .archivebox {
+  margin: 32px 0 0;
+}
+.section:first-child {
+  margin-top: 0;
+}
+.mechanism-card,.issue,.record,.archivebox {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+.mechanism-card {
+  padding: 24px 25px;
+  border-radius: 12px;
+}
+.guide-grid {
+  display: grid;
+  grid-template-columns: minmax(0,3fr) minmax(0,2fr);
+  align-items: start;
+  gap: 28px;
+}
+.guide-grid:not(:has(.guide-figure)) {
+  grid-template-columns: 1fr;
+}
+.guide-purpose {
+  margin: 6px 0 14px;
+  font-size: 18px;
+  line-height: 1.65;
+  font-weight: 540;
+  color: #345243;
+}
+.guide-grid ol {
+  margin: 4px 0;
+  padding-left: 1.45em;
+}
+.guide-scope {
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.guide-scope p,.mode-panel p,.guide-grid li {
+  font-size: .9rem;
+  line-height: 1.65;
+}
+.guide-figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 7px;
+  text-decoration: none;
+}
+
+.guide-figure>span:last-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.enlarge {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.mode-pair {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 14px;
+}
+.mode-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(100px,.85fr);
+  align-content: start;
+  align-items: start;
+  gap: 5px 10px;
+  grid-template-rows: auto 1fr;
+  padding: 6px 0;
+}
+.mode-panel h3,.mode-panel p {
+  grid-column: 1;
+}
+.mode-panel .guide-figure {
+  grid-area: 1/2/span 2/3;
+}
+
+.task-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.sectitle, .taskmeta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.sectitle { margin: 0 0 12px; }
+.sectitle > span, .task-claims { font-size: 13px; color: var(--muted); }
+.sectitle > span { flex-shrink: 0; }
+.task-card {
+  display: block;
+  min-width: 0;
+  padding: 12px 16px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  text-decoration: none;
+  color: var(--ink);
+}
+.taskmeta .code {
+  flex: none;
+  font: 600 13px/1.6 var(--mono);
+  letter-spacing: .04em;
+  color: var(--accent);
+}
+.taskmeta .code::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #ba695e;
+}
+.task-claims { text-align: right; }
+.task-card strong { display: block; font-size: 16px; font-weight: 640; line-height: 1.6; margin: 5px 0; }
+.task-note { display: block; font-size: 12px; color: var(--muted); }
+.task-role { font-weight: 600; }
+.task-action { margin-inline-start: 8px; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.task-card:hover, .task-card:focus-visible { background: #f2f6ef; }
+.mx-board {
+  margin-top: 32px;
+}
+.mx-boardhead,.mx-tools {
+  flex-wrap: wrap;
+}
+.mx-tools {
+  margin: 7px 0 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.mx-switch {
+  display: flex;
+  gap: 2px;
+  background: #eef2ed;
+  padding: 2px;
+  border-radius: 6px;
+}
+.mx-switch button {
+  border: 0;
+  background: transparent;
+  min-height: 30px;
+}
+.mx-switch button[aria-pressed=true] {
+  background: #fff;
+  box-shadow: 0 1px 3px #29432c29;
+  color: var(--accent);
+}
+.mx-plotwrap {
+  overflow: auto;
+  max-height: min(60vh,560px);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.mx-plot {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+}
+.mx-plot :is(td,th) {
+  text-align: center;
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+.matbox thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f4f6f5;
+  min-width: 7em;
+  line-height: 1.35;
+  white-space: normal;
+}
+.matbox thead th a {
+  display: inline-block;
+  max-width: 9em;
+  color: inherit;
+  text-decoration: none;
+}
+.mx-plot tr>th:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  text-align: left;
+  min-width: 4.8em;
+  z-index: 1;
+  white-space: nowrap;
+}
+.mx-plot thead tr>th:first-child {
+  z-index: 3;
+  background: #f4f6f5;
+}
+.mx-plot td:nth-child(2) {
+  min-width: 9em;
+  text-align: left;
+}
+.mx-plot small {
+  font-size: 12px;
+}
+.mx-plot thead small {
+  margin-top: 3px;
+  font: 12px var(--mono);
+}
+.mx-hit {
+  display: inline-block;
+  padding: 4px;
+  text-decoration: none;
+  font-size: 13px;
+  color: var(--ink);
+}
+.mx-mark {
+  display: inline-block;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  background: var(--mark-low);
+}
+.mx-mark.high {
+  background: var(--mark-high);
+}
+.mx-mark.medium {
+  background: var(--mark-medium);
+}
+.mx-empty {
+  color: #8f9d93;
+}
+.mx-global {
+  margin-top: 10px;
+  padding: 6px 11px;
+  background: var(--wash);
+  font-size: 13px;
+}
+.mx-global b {
+  margin-right: 10px;
+}
+.mx-preview {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.mx-board:has([data-rows="all"][aria-pressed="true"]) .mx-plot tbody :is(td, th) { padding: 5px 12px; }
+.only-linked .mx-plot tr[data-linked=false] {
+  display: none;
+}
+.issue {
+  margin: 9px 0;
+  padding: 0;
+}
+.issue-fold>summary {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 10px;
+  align-items: start;
+  list-style: none;
+  padding: 13px 17px;
+}
+.issue-fold>summary::-webkit-details-marker {
+  display: none;
+}
+.issue-number {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font: 600 13px/1.65 var(--mono);
+}
+.issue-meta {
+  display: block;
+  font-size: 12px;
+}
+.issue-fold>summary>.chip {
+  white-space: nowrap;
+}
+
+
+.issue-body {
+  padding: 8px 17px 16px;
+  border-top: 1px solid var(--line);
+}
+.issue-summary {
+  font-weight: 550;
+}
+.issue-next strong {
+  padding-right: 8px;
+}
+.core>summary,.peer>summary,.archivebox>summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+}
+.core>summary small {
+  display: inline;
+  margin-left: 8px;
+}
+.source-quotes,.treatments {
+  list-style: none;
+  padding: 0;
+}
+.source-quotes {
+  background: var(--wash);
+  padding: 3px 12px;
+  border-radius: 5px;
+}
+.source-quotes>li {
+  display: grid;
+  grid-template-columns: minmax(140px, .36fr) minmax(0,1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 6px 0;
+}
+.source-quotes li+li {
+  border-top: 1px solid var(--line);
+}
+.source-quotes blockquote {
+  margin: 0;
+  font-size: .91rem;
+}
+.source-quotes .location {
+  font-size: 12px;
+}
+.figref {
+  font-size: 13px;
+}
+.peer-layout {
+  margin-top: 12px;
+}
+.peer {
+  margin: 4px 0;
+  border: none;
+}
+.peer>summary {
+  padding: 9px 13px;
+  min-height: 55px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.peer[open]>summary {
+  background: #edf4ec;
+  border-color: #92ad99;
+}
+
+.peer>summary small {
+  font-weight: 400;
+  font-size: 12px;
+}
+.peer-pane {
+  margin: 9px 0;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.peer-pane .legal {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.treatments .copy {
+  margin: 6px 0;
+  padding: 7px 10px;
+  background: var(--wash);
+  border-left: 3px solid #95b09a;
+}
+@supports selector(details::details-content) {
+  .peer-layout {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 0 8px;
+  }
+  .peer-layout>.peer {
+    display: contents;
+  }
+  .peer:first-child>summary {
+    grid-area: 1/1;
+  }
+  .peer:last-child>summary {
+    grid-area: 1/2;
+  }
+  .peer::details-content {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  .peer:first-child::details-content {
+    grid-row: 2;
+  }
+  .peer:last-child::details-content {
+    grid-row: 3;
+  }
+}
+.answer {
+  padding: 12px 16px;
+  background: #edf4eb;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  margin-bottom: 10px;
+}
+.answer h3 {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+.answer .answer-conclusion {
+  font-size: 1.06rem;
+  font-weight: 600;
+}
+.answer-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.answer-list li + li {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.answer-claim h4, .answer-list h4 {
+  color: var(--accent);
+  font-weight: 700;
+}
+.answer-claim + .answer-claim {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.answer-list h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin-bottom: 3px;
+}
+.answer-list p {
+  max-width: var(--measure);
+  font-weight: 400;
+  line-height: 1.7;
+}
+.search-summary td:nth-child(2) > div {
+  color: var(--muted);
+  font-size: 14px;
+}
+.search-status, .search-summary-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.search-summary-links {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.search-unrun {
+  background: var(--paper);
+  border-inline-start: 3px solid #7a8881;
+}
+.search-unrun-head, .search-unrun-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+#search .search-unrun h3 { margin: 0; color: var(--ink); }
+.search-unrun .chip { background: #edf0ed; }
+.search-unrun .answer-conclusion { margin-block: 8px 11px; }
+.search-unrun-meta {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.search-unrun-meta ul { list-style: none; padding: 0; margin: 2px 0 0; }
+.search-unrun-basis { font-size: 14px; }
+.search-judgments, .search-documents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 9px;
+  margin-block: 8px 12px;
+}
+.search-judgment, .search-document {
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.search-judgment h4, .search-document h4 {
+  margin: 0 0 5px;
+  font-size: 14px;
+}
+.search-judgment p, .search-document p { font-size: 13px; }
+.search-record-scope, .document-eligibility, .feature-location { color: var(--muted); }
+.document-scheme { margin-block: 3px; }
+.document-limit {
+  margin-top: 7px;
+  padding: 6px 8px;
+  background: var(--warning);
+  border-radius: 5px;
+}
+.feature-matrix-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin-block: 6px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.feature-matrix:has(thead th:nth-child(3)) { min-width: 36rem; }
+.feature-matrix:has(thead th:nth-child(4)) { min-width: 46rem; }
+.search-table .feature-matrix thead th:first-child { width: 42%; }
+.feature-matrix tbody th { background: var(--paper); font-weight: 400; }
+.feature-matrix td, .feature-matrix tbody th { padding: 8px 9px; }
+.feature-number {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 2px 5px;
+  font: 700 12px var(--mono);
+  background: var(--wash);
+  color: var(--accent);
+}
+.feature-location, .scheme-label { display: block; font-size: 12px; margin-top: 2px; }
+.feature-evidence + .feature-evidence { border-top: 1px solid var(--line); padding-top: 5px; margin-top: 5px; }
+.feature-combination > :is(th, td) { border-top: 2px solid var(--line); }
+.claim-index-line {
+  border-top: 1px solid var(--line);
+  padding: 6px 8px;
+  font-size: 14px;
+}
+.claim-index-line small { color: var(--muted); margin-inline: 7px; }
+.delivery-section #delivery-title { font-size: 1rem; }
+.record,.archivebox {
+  padding: 5px 14px;
+}
+.archivebox {
+  padding: 9px 16px;
+}
+.archivebox>summary h3 {
+  font-size: 1.13rem;
+}
+.archivebox .review-extra {
+  margin-top: 5px;
+}
+.archivebox .review-extra>summary {
+  padding-block: 6px;
+}
+#lightbox {
+  width: min(94vw,980px);
+  max-height: 91dvh;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0;
+}
+#lightbox::backdrop {
+  background: #17281dd6;
+}
+.photo-head {
+  padding: 8px 14px;
+}
+.photo-head button {
+  flex: none;
+}
+.photo-body {
+  max-height: calc(91dvh - 62px);
+  overflow: auto;
+}
+.photo-body img {
+  display: block;
+  width: min(100%,940px);
+  height: auto;
+  margin: auto;
+}
+.arrived {
+  animation: arrive 1.2s ease-out;
+}
+@keyframes arrive {
+  from {
+    outline: 2px solid #7d9e85;
+  }
+  to {
+    outline: 2px solid transparent;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  .arrived {
+    animation: none;
+  }
+}
+.icon {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  vertical-align: -.16em;
+}
+.brand b { display: inline-flex; align-items: center; gap: 9px; }
+.brand .icon-document { width: 21px; height: 21px; }
+.hero-warning .icon-warning { margin-right: 8px; color: #856a23; }
+.mx-warning a .icon, .enlarge .icon, a .icon-down, footer .icon, .photo-head .icon { width: 14px; height: 14px; }
+.icon-chevron { width: 16px; height: 16px; color: #607769; }
+.issue-fold > summary > .icon-chevron { align-self: start; margin-top: 4px; }
+details[open] > summary .icon-chevron { transform: rotate(180deg); }
+.review-extra > summary, .core > summary, .search-detail-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#search details > summary > h3 { margin: 0; }
+details > summary > .icon-chevron { flex: none; }
+.review-extra > summary > .icon-chevron, .core > summary > .icon-chevron,
+.search-detail-fold > summary > .icon-chevron { margin-inline-start: auto; }
+.review-extra.record > summary { padding-block: 9px; }
+.peer > summary { scroll-margin-top: calc(var(--nav-height) + 18px); }
+.diagram-frame {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-height: 185px;
+  background-color: #f3f6f0;
+  background-image: linear-gradient(#e0e8dc99 1px, transparent 1px), linear-gradient(90deg, #e0e8dc99 1px, transparent 1px);
+  background-size: 19px 19px;
+  border-radius: 6px;
+}
+.diagram-frame :is(img, canvas) {
+  display: block;
+  width: 100%;
+  height: 185px;
+  padding: 6px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.mode-panel .diagram-frame { min-height: 160px; }
+.mode-panel .diagram-frame :is(img, canvas) { height: 160px; }
+.diagram-frame:has(canvas) img { display: none; }
+.mode-panel h3 { font-size: 16px; }
+@media screen and (max-width: 980px) {
+  .container, .navigation > .container { width: calc(100% - 48px); }
+  .navigation > .container { gap: 26px; }
+}
+@media screen and (max-width: 680px) {
+  .container, .navigation > .container { width: calc(100% - 28px); }
+  .navigation > .container { gap: 14px; }
+  h1 { font-size: 36px; }
+  h2 { font-size: 23px; }
+  .brand .container { min-height: 40px; }
+  .report-totals { gap: 10px; }
+  .report-totals > div + div { padding-left: 10px; }
+  .navigation a { font-size: 13px; }
+  .guide-grid, .task-grid { grid-template-columns: 1fr; }
+  .mode-pair { gap: 10px; }
+  .mode-panel { display: flex; flex-direction: column; gap: 6px; padding: 0; }
+  .mode-panel p { display: none; }
+  .mode-panel .guide-figure { align-self: stretch; }
+  .guide-figure > span:last-child { flex-wrap: wrap; padding-inline: 2px; }
+  .guide-figure .enlarge { margin-left: auto; }
+  .hero-intro { margin-top: 4px; }
+  .issue-fold > summary { padding: 10px; gap: 6px; }
+  .issue-line { font-size: 16px; }
+  .issue-body { padding: 7px 10px; }
+  .peer-layout { grid-template-columns: 1fr; }
+  .peer:last-child > summary { grid-area: 2/1; margin-top: 5px; }
+  .peer:first-child::details-content { grid-row: 3; }
+  .peer:last-child::details-content { grid-row: 4; }
+  .peer > summary { font-size: 14px; }
+  .peer-pane { padding: 8px; }
+  .source-quotes > li { grid-template-columns: 1fr; gap: 2px; }
+  .mx-tools { align-items: start; }
+}
+@page { margin: 13mm; }
+@media print {
+  .feature-matrix-wrap { overflow: visible; }
+  .feature-matrix { min-width: 0 !important; }
+  .search-document, .search-judgment { break-inside: avoid; }
+  :root {
+    --canvas: white; --paper: white; --ink: black; --accent: black; --muted: black;
+    --line: #999; --wash: white; --warning: white; --warn-ink: black;
+    --nav-height: 0px;
+    font-size: 11pt;
+  }
+  .container { width: 100%; }
+  .hero { border: 0; padding: 0; }
+  main { padding: 0; }
+  .navigation, .toolbar, .skip, .issue-controls, .mx-board, .hero-task,
+  .filter-empty, .drawing-zoom, .search-basis-preview, .mechanism-caption { display: none !important; }
+  .mx-warning > a, .drawing-lead-link, .report-footer, .reference-list > li > a { display: none; }
+  .hero-warning, .chip, .chip:is(.danger, .high) { color: black; background: white; }
+  .priority-group[hidden] { display: block !important; }
+  tr[hidden] { display: table-row !important; }
+  details.print-expand::details-content { display: block; content-visibility: visible; }
+  details.print-expand > summary { display: block; list-style: none; }
+  details.print-expand > summary::-webkit-details-marker { display: none; }
+  h1, h2, h3, h4, h5, summary { break-after: avoid; }
+  tr, figure, .issue-fold > summary, .mechanism-figure { break-inside: avoid; }
+  .coverage { display: block; }
+  .coverage-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    break-inside: avoid;
+  }
+  .coverage-row > div { flex: 1; min-width: 0; }
+  thead { display: table-header-group; }
+  th, td { padding: 4px 5px; font-size: 9pt; }
+  .mechanism-work, .review-gallery { display: block; }
+  .mechanism-thumb, .drawing-image { overflow: visible; max-height: none; }
+  .mechanism-thumb img, .mechanism-figure[open] img, .review-gallery img,
+  figure:has(.drawing-zoom[open]) img { display: block; width: auto; max-width: 100%; max-height: 145mm; margin-inline: auto; }
+  .review-gallery figure { margin-block: 7mm; }
+  .claim-issue-pill { min-height: 0; }
+  .print-evidence-links { display: block; }
+  @supports not selector(::details-content) {
+    .print-fold-note { display: block; }
+  }
+}
+
+@media print {
+  .icon { display: none !important; }
+  .peer-layout,.peer-layout>.peer,.mode-pair,.guide-grid,.mode-panel {display:block}
+  .peer>summary,.peer-pane,.mechanism-card,.issue,.record,.archivebox{border:0;padding:0}
+  .issue-fold>summary{display:block}.enlarge,.guide-figure,.figref,#lightbox{display:none!important}
+  .review-gallery .sheet{max-height:195mm;width:auto;max-width:100%}
+  .issue-number,.issue-meta,.issue-line{display:inline;margin-right:7px}
+  .task-grid{display:block}.task-card{break-inside:avoid}
+}
+
+
+.issue-view-switch { display:flex; flex-wrap:wrap; gap:.5rem; margin:0 0 1.15rem; }
+.issue-view-switch[hidden], #priority-view[hidden], #source-view[hidden] { display:none; }
+.issue-view-switch button { border:1px solid #a9bcbb; background:#fff; color:#203d3f; padding:.48rem .8rem; border-radius:.45rem; cursor:pointer; font:inherit; }
+.issue-view-switch button[aria-selected="true"] { background:#245357; color:#fff; border-color:#245357; }
+.source-review-view-title { margin:.5rem 0 1rem; }
+.source-review-group { margin:0 0 1rem; }
+.source-review-row { border:1px solid #c9d6d4; border-radius:.55rem; padding:.85rem 1rem; margin:.55rem 0; overflow-wrap:anywhere; }
+.source-review-row h4 { margin:0 0 .55rem; }
+.source-issue-link { margin-right:.3rem; }
+.source-review-quotes { padding-inline-start:1.2rem; margin:.45rem 0; }
+.source-review-quotes .copy, .source-review-advice .copy { margin:.2rem 0 .5rem; }
+.source-review-editorial > summary { display:flex; align-items:center; justify-content:space-between; cursor:pointer; padding:.7rem 0; font-weight:700; list-style:none; }
+@media print {
+  .issue-view-switch, #source-view { display:none !important; }
+  #priority-view[hidden] { display:block !important; }
+}
+
+/* Claim worksheets use the same paper and ink colours as the review. */
+.check-entry { position: relative; }
+.check-entry > .record > summary { padding-right: 10.5rem; min-height: 48px; }
+.check-entry > .record > summary > .icon-chevron { position: absolute; right: 15px; }
+.check-launch, .check-action, [data-save-check] {
+  background: #f3f7f3; color: #235e50; border: 1px solid #cadad1;
+  border-radius: 6px; padding: 5px 10px; font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.55; cursor: pointer;
+}
+.check-launch:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; }
+.check-entry > .check-launch { position: absolute; right: 41px; top: 8px; }
+.search-unrun-meta .check-launch { margin: 4px 0 4px 10px; vertical-align: middle; }
+.check-launch:hover, .check-action:hover, [data-save-check]:hover { background: #e5efe8; }
+#check-dialog {
+  width: min(820px, calc(100% - 32px)); max-height: min(84vh, 850px); max-height: min(84dvh, 850px);
+  padding: 0; color: var(--ink, #24372e); background: #fff; border: 1px solid #cedbd2;
+  border-radius: 12px; box-shadow: 0 14px 60px #1b322829; overflow: hidden;
+}
+#check-dialog[open] { display: flex; flex-direction: column; }
+#check-dialog::backdrop { background: #142b235c; }
+#check-dialog > header { padding: 16px 22px; border-bottom: 1px solid #e0e8e1; flex: none; }
+.check-heading, .check-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#check-title { font: 680 23px/1.4 var(--serif); margin: 0; }
+#check-title:focus { outline: none; }
+#check-dialog small { display: block; color: #586b61; font-size: 12px; }
+[data-close-check] { border: 0; padding: 9px; background: #f1f4ef; border-radius: 6px; cursor: pointer; color: #235e50; }
+.check-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 22px 18px; }
+.check-focus { background: #f2f6ef; padding: 10px 14px; border-left: 3px solid #90ac96; }
+.check-focus p, .check-group p { margin: 4px 0; }
+.check-columns { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; margin: 16px 0; }
+#check-dialog h4 { font-size: 16px; color: #294d3e; margin: 0 0 7px; }
+.check-features, .check-refs { padding: 0; margin: 0; list-style: none; }
+.check-features li { display: flex; align-items: baseline; gap: 9px; margin: 0 0 9px; }
+.check-code { flex: none; white-space: nowrap; font: 600 12px/1.5 var(--mono); padding: 1px 5px; border-radius: 3px; background: #eff3ed; }
+.check-refs li + li, .check-group + .check-group { margin-top: 14px; }
+.check-words { margin: 0; }
+.check-words dt { color: #59695f; font-size: 12px; }
+.check-words dd { margin: 0 0 8px; }
+#check-dialog p, #check-dialog li, #check-dialog dd, #check-dialog small { overflow-wrap: anywhere; }
+.check-footer { border-top: 1px solid #dee7df; padding-top: 12px; }
+.check-actions { flex-wrap: wrap; }
+.check-actions label { cursor: pointer; font-size: 13px; }
+.check-actions input { accent-color: #235e50; }
+[data-check-links] p { margin: 8px 0 0; }
+#check-dialog [data-check-links] small { display: inline; }
+#check-dialog [role=status] { color: #53675b; font-size: 12px; }
+@media (max-width: 680px) {
+  .check-columns { grid-template-columns: 1fr; gap: 12px; }
+  #check-dialog > header, .check-scroll { padding: 12px 14px; }
+  #check-dialog { width: calc(100% - 16px); max-height: 90dvh; }
+}
+@media print {
+  .check-launch, #check-dialog, #check-dialog::backdrop { display: none !important; }
+  .check-entry > .record > summary { padding-right: 0; }
+}
 </style>
 </head>
 <body>
   <a class="skip" href="#main">跳到报告正文</a>
-  <header class="hero"><div class="container"><h1>种苗箱控制方案（虚构填写示例）｜专利审核报告</h1><dl class="patent-meta"><div><dt>审核版本</dt><dd>虚构申请前稿 V1</dd></div><div><dt>审核阶段</dt><dd>申请前示例，无真实申请</dd></div><div><dt>报告用途</dt><dd>填写与交互演示</dd></div><div><dt>审阅立场</dt><dd>申请人稿件自查</dd></div><div><dt>法域</dt><dd>示例未指定，未作法律定性</dd></div><div><dt>人工复核</dt><dd>示例未进行人工案件复核</dd></div></dl></div></header>
-  <nav class="navigation" aria-label="报告章节"><div class="container"><a href="#overview">审核概览</a><a href="#causal-review">技术因果核查</a><a href="#mechanism">技术与路径</a><a href="#issues">审核意见</a><a href="#evidence">权利要求对照</a><a href="#figures">附图与原图</a><a href="#conditions">控制与工况</a><a href="#search">现有技术</a><a href="#delivery">范围与交付</a></div></nav>
-  <main id="main" class="container" tabindex="-1">
-    <section id="overview" class="overview" aria-labelledby="overview-title"><div class="panel summary"><h2 id="overview-title">审核概览</h2><div id="causal-overview" class="causal-alert"><b>技术因果对应尚未成立或仍有缺口</b><p>以下依据缺口需要先明确，不能仅通过补全结构文字或缩小效果表述认定问题已解决。</p><ul><li><a href="#causal-chain-4331">C1</a> · 关键：阈值等值与初始状态的控制动作未明示，完整工况效果缺依据。</li></ul></div><p class="copy">虚构种苗箱示例：照度控制在阈值等值和启动状态下的动作仍缺依据，尚不能证明覆盖全部声明工况。仅演示因果必查，不对应真实专利。</p><p class="overview-links"><a href="#claim-overview">查看权利要求与关联意见速览 ↓</a></p><div class="gaps"><div class="section-head"><h3>目前缺什么</h3><a href="#delivery">查看审核范围</a></div><ul><li><b>附图</b>示例未提供原图，附图对应关系未核读。</li><li><b>独权检索</b>示例未执行检索，不评价新颖性或创造性。</li></ul></div></div><aside class="panel priority" aria-labelledby="priority-title"><h2 id="priority-title">优先待办</h2><p class="reading-note">按本轮建议处理顺序排列，编号用于关联证据。</p><ul><li><a class="action-link" href="#issue-EX-01"><b>EX-01</b><span><strong>阈值等值动作</strong><small>控制研发 · 确认等于阈值时的动作及恢复条件。</small></span></a></li></ul></aside><details class="review-extra overview-extra" id="reading-guide" tabindex="-1"><summary><h3>如何阅读意见和候选改法</h3></summary><p class="copy">意见编号用于稳定关联证据，处理顺序以优先级和待办为准。待核事项、处理进度和法律判断分别记录。</p><a class="return-link" id="guide-return" href="#overview" hidden>返回来源意见</a></details><details class="review-extra overview-extra" id="claim-overview" tabindex="-1"><summary><h3>2 项权利要求与关联意见速览</h3></summary><p>关联意见据“权利要求对照”逐行汇总。编号链接可查看完整标题、证据和建议。未列关联意见不表示已排除风险；本表不单独作侵权或无效结论。</p><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">权利要求</th><th scope="col" role="columnheader">类型及引用</th><th scope="col" role="columnheader">关联意见</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">权利要求</span><div><span class="keep">权 1</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">类型及引用</span><div>独立权利要求</div></td><td role="cell"><span class="cell-label" aria-hidden="true">关联意见</span><div><a href="#issue-EX-01" title="开启阈值的等值动作待确认" aria-label="EX-01 开启阈值的等值动作待确认">EX-01</a></div></td></tr><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">权利要求</span><div><span class="keep">权 2</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">类型及引用</span><div>从属权利要求，引用<span class="keep">权 1</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">关联意见</span><div>未单列关联意见</div></td></tr></tbody></table></div></details></section>
-<section id="causal-review" class="panel" aria-labelledby="causal-review-title"><h2 id="causal-review-title">技术问题、方案与效果</h2><p>虚构填写示例，核查权1的照度控制及阈值边界；无真实专利、试验或法律结论。</p><article class="causal-chain" id="causal-chain-4331" tabindex="-1"><h3>C1 · 关键依据缺失</h3><p><b>权 1</b> · 1；本例无择一结构</p><p><b>所回应的问题：</b>光照不足时需提供补光，且控制逻辑应说明边界和初始状态。</p><p class="reading-note">问题出处：虚构需求说明及说明书[0018]；等值动作意见EX-01</p><dl class="causal-facts"><dt>使用工况</dt><dd>托盘附近照度低于或恰等于开启阈值，含首次上电。</dd><dt>故障或待改进现象</dt><dd>低照度需要补光，恰等于阈值时补光灯状态未明示。</dd><dt>原因及待证环节</dt><dd>现有条件只覆盖低于阈值；等值时及首次进入边界的控制动作缺少交代。</dd><dt>当前权项的结构、步骤或条件</dt><dd>权1记载控制器根据光照传感器输出控制补光灯；具体阈值见虚构说明书。</dd><dt>怎样作用于原因</dt><dd>低于阈值时控制器开灯可增加照明；等值时没有已披露的动作依据，不能自行补成保持。</dd><dt>能够支持的效果</dt><dd>可说明低于阈值时开灯；无法据此保证所有边界和启动工况下的补光状态。</dd><dt>成立条件及边界</dt><dd>本例没有生长数据、照度分布实测或完整控制程序；不推断促进生长或均匀补光。</dd><dt>反向核查与相反证据</dt><dd>托盘旁的瞬时照度用于开灯判据。若改用长时平均值，短时遮挡可能被平滑，但是否应补光还取决于控制所需响应时间。首次上电恰等于阈值时，没有此前灯态可继承。灯可自动开启也不能据此证明照度均匀或改善幼苗生长。</dd></dl><h4>分环节依据</h4><ol><li><b>问题及原因 · 原文事实</b><p>虚构说明书[0018]</p><blockquote>照度低于 40 lx 时开启补光灯。</blockquote><p>说明低照度触发条件，没有交代等值动作。</p></li><li><b>结构与作用过程 · 工程推断</b><p>虚构权1与说明书[0018]</p><blockquote>控制器根据光照传感器输出控制补光灯。</blockquote><p>根据输出开灯可增加光源供给；这不规定未写出的分支。</p></li><li><b>效果及成立条件 · 待验证假设</b><p>等值及启动工况资料未提供</p><blockquote>未提供该工况的控制逻辑。</blockquote><p>不能将等值点灯态或全部工况覆盖当成已有事实。</p></li></ol><h4>缺口与下一步</h4><ul><li>阈值等值与初始状态的控制动作未明示，完整工况效果缺依据。</li></ul><p>取得控制逻辑后补写等值与启动分支，再复核权项、说明书和效果。</p><p><a href="#issue-EX-01">EX-01</a></p></article></section>
-<section id="mechanism" class="section " aria-labelledby="mechanism-title"><h2 id="mechanism-title">技术与路径</h2><p class="copy">示例方案将光照传感器装在托盘旁、补光灯装在箱顶内侧。控制器读取照度，在低于阈值时打开补光灯；等值和恢复动作待确认。</p><details class="review-extra " id="claim-paths" tabindex="-1"><summary><h3>查看权利要求路径与技术要点</h3></summary><p class="copy">从属项继承其实际引用路径中的全部限定，再增加自身限定。兄弟项不自动组合；择一引用按各条路径分别核对。</p><ul><li><strong><span class="keep">权 1</span></strong> 控制器根据照度控制箱顶补光灯。<small>路径：1</small></li><li><strong><span class="keep">权 2</span></strong> 传感器装在托盘旁。<small>路径：1 → 2</small></li></ul></details></section>
-<section id="issues" class="section " aria-labelledby="issues-title"><h2 id="issues-title">审核意见</h2><p class="intro">按原文、问题、对应图证和修改建议阅读；法律依据可在每条意见内展开。</p><div class="toolbar" hidden><label class="search-control">查找意见<input id="issue-query" type="search" placeholder="编号、关键词或原文"></label><label hidden>分项<select id="section-filter"><option value="">全部分项</option><option value="description">说明书</option></select></label><label>处理进度<select id="issue-filter"><option value="">全部进度</option><option value="pending">待确认</option><option value="resolved">已解决</option></select></label><label>优先级<select id="priority-filter"><option value="">全部优先级</option><option value="high">高优先级</option><option value="low">低优先级</option></select></label><label>待核事项<select id="confirmation-filter"><option value="">全部待核事项</option><option value="technical">待研发确认</option><option value="none">无待核事项</option></select></label><button id="reset-issues" type="button">重置筛选</button><output id="issue-count" aria-live="polite"></output></div><p class="empty filter-empty" id="issue-empty" hidden>没有符合当前筛选条件的意见，请调整条件。</p><div class="issue-list">
-<article class="issue" id="issue-EX-01" data-section="description" data-status="pending" data-confirmation="technical" data-priority="high" tabindex="-1">
-  <div class="issue-meta"><b>EX-01</b><span class="chip danger">高优先级</span><span>说明书</span><span class="chip warn">待确认</span><span class="chip neutral">待研发确认</span>
-    <span class="filter-exception" hidden>已定位到筛选条件外的意见</span></div>
-  <div class="issue-heading"><h3>开启阈值的等值动作待确认</h3></div><p class="issue-summary">示例：核对触发条件，保留待确认事实。</p>
-  <nav class="issue-jumps" aria-label="EX-01 小节"><a href="#original-EX-01">看原文</a><a href="#related-EX-01">看对应图证</a><a href="#conditions">看控制与工况</a><a href="#edit-EX-01">看修改位置</a><a href="#law-EX-01">看法律依据</a></nav>
-  
-  <div class="issue-reading">
-    <div class="original" id="original-EX-01" tabindex="-1"><h4>EX-01 原文与位置</h4><ul><li><span class="location">虚构说明书 [0018]</span><blockquote class="copy">照度低于 40 lx 时开启补光灯。</blockquote></li></ul></div>
-    <div class="finding"><h4>具体问题</h4><p class="copy">等值点没有明确动作；不能自行推断保持或关闭。</p></div>
-  </div>
-  <details class="related" id="related-EX-01" data-issue="EX-01" tabindex="-1"><summary>EX-01 对应图证 <span>1 条权项对照 · 0 条附图记录</span></summary><div class="related-content"><div class="issue-jumps"><a class="return-link" href="#issue-EX-01">返回摘要 ↑</a></div><div class="related-records" data-source="evidence"><h5>EX-01 权项对照</h5><p class="related-fallback"><a href="#evidence">查看完整权项对照</a></p></div><a class="return-link" href="#issue-EX-01">返回摘要 ↑</a></div></details><p class="print-evidence-links">EX-01 关联图证共 1 条权项对照 · 0 条附图记录。完整内容见“权利要求对照”和“附图与原图”中标有本意见编号的记录。</p>
-  <div class="edits" id="edit-EX-01" tabindex="-1">
-    <div class="section-head"><h4>EX-01 建议修改位置与改法</h4><a class="return-link" href="#issue-EX-01">返回摘要 ↑</a></div>
-    <ol><li><strong>虚构说明书 [0018]</strong><span class="sub">确认后补充动作</span><p class="stage-note"><b>当前稿件可考虑</b> 仅适用于此虚构申请前稿；新增技术事实须经研发确认。</p><p class="copy">确认后写出照度等于阈值时的实际动作。</p><p class="edit-detail"><b>采纳条件</b> 取得研发确认记录。</p><p class="edit-detail"><b>同步位置</b> 同步说明书、控制表与附图。</p></li></ol>
-    <a class="return-link" href="#reading-guide">补充阅读：意见和改法的使用说明</a>
-  </div>
-  <details class="legal" id="law-EX-01" tabindex="-1">
-    <summary>EX-01 法律依据与判断 <span class="chip neutral">撰写或保护层次问题</span></summary>
-    <div class="legal-body"><p class="copy">仅演示撰写问题记录，没有取得真实专利或适用法律材料，未作法律定性。</p>
-    <a class="return-link" href="#issue-EX-01">返回摘要 ↑</a></div>
-  </details>
-</article>
-<article class="issue" id="issue-EX-02" data-section="description" data-status="resolved" data-confirmation="none" data-priority="low" tabindex="-1">
-  <div class="issue-meta"><b>EX-02</b><span class="chip neutral">低优先级</span><span>说明书</span><span class="chip good">已解决</span>
-    <span class="filter-exception" hidden>已定位到筛选条件外的意见</span></div>
-  <div class="issue-heading"><h3>传感器的安装位置已统一</h3></div><p class="issue-summary">示例：按回改文本核对位置表达。</p>
-  <nav class="issue-jumps" aria-label="EX-02 小节"><a href="#original-EX-02">看原文</a><a href="#edit-EX-02">看修改位置</a><a href="#law-EX-02">看法律依据</a></nav>
-  
-  <div class="issue-reading">
-    <div class="original" id="original-EX-02" tabindex="-1"><h4>EX-02 原文与位置</h4><ul><li><span class="location">虚构说明书 [0019]</span><blockquote class="copy">光照传感器装在托盘旁。</blockquote></li></ul></div>
-    <div class="finding"><h4>具体问题</h4><p class="copy">示例记录原有位置名称不一致，回改后已按已确认方案统一。</p></div>
-  </div>
-  
-  <div class="edits" id="edit-EX-02" tabindex="-1">
-    <div class="section-head"><h4>EX-02 建议修改位置与改法</h4><a class="return-link" href="#issue-EX-02">返回摘要 ↑</a></div>
-    <ol><li><strong>虚构说明书 [0019]</strong><span class="sub">复核已统一的位置</span><p class="stage-note"><b>当前稿件可考虑</b> 仅适用于此虚构申请前稿；新增技术事实须经研发确认。</p><p class="copy">保留“装在托盘旁”的已确认表述。</p><p class="edit-detail"><b>采纳条件</b> 取得研发确认记录。</p><p class="edit-detail"><b>同步位置</b> 同步说明书、控制表与附图。</p></li></ol>
-    <a class="return-link" href="#reading-guide">补充阅读：意见和改法的使用说明</a>
-  </div>
-  <details class="legal" id="law-EX-02" tabindex="-1">
-    <summary>EX-02 法律依据与判断 <span class="chip neutral">撰写或保护层次问题</span></summary>
-    <div class="legal-body"><p class="copy">仅演示撰写问题记录，没有取得真实专利或适用法律材料，未作法律定性。</p>
-    <a class="return-link" href="#issue-EX-02">返回摘要 ↑</a></div>
-  </details>
-</article></div></section>
-<section id="evidence" class="section matrix" aria-labelledby="evidence-title"><h2 id="evidence-title">权利要求对照</h2><p class="intro">逐行保留权项原文、说明书位置、附图观察和支持判断。同一权项的不同分支分别记录。</p><div class="toolbar" hidden><label hidden>权利要求<select id="claim-filter"><option value="">全部权项</option><option value="权 1">权 1</option></select></label><label hidden>图示状态<select id="visual-filter"><option value="">全部图示状态</option><option value="missing">附图缺失</option></select></label><button id="reset-evidence" type="button">重置筛选</button><output id="evidence-count" aria-live="polite"></output></div><p class="empty filter-empty" id="evidence-empty" hidden>没有符合当前筛选条件的权项记录。</p><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">权项与路径</th><th scope="col" role="columnheader">特征及原文</th><th scope="col" role="columnheader">说明书依据</th><th scope="col" role="columnheader">附图与支持判断</th><th scope="col" role="columnheader">关联意见</th></tr></thead><tbody role="rowgroup"><tr role="row" class="claim-group-start" data-claim="权 1" data-visual="missing" data-related="EX-01"><td role="cell"><span class="cell-label" aria-hidden="true">权项与路径</span><div><strong>权 1</strong><small>1</small></div></td><td role="cell"><span class="cell-label" aria-hidden="true">特征及原文</span><div><strong>照度控制</strong><blockquote><span class="copy">控制器根据光照传感器输出控制补光灯。</span></blockquote></div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明书依据</span><div><span class="copy">虚构说明书 [0018]，仅写低于阈值的动作。</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">附图与支持判断</span><div><strong>图 1（未提供）</strong><small>示例无实际 PDF 页码</small><p class="copy">未提供图纸，不能确认图示关系。</p><span class="chip warn">附图缺失</span> <span class="chip warn">部分有依据</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">关联意见</span><div><a class="issue-link" href="#issue-EX-01">EX-01</a></div></td></tr></tbody></table></div></section>
-<section id="figures" class="section figure-table" aria-labelledby="figures-title"><h2 id="figures-title">附图与原图</h2><p class="intro">“图示可见”只表示下列观察已经核读；未在图中显示的事实另行核实。</p><div class="table-wrap"><p class="empty">本轮无逐图记录。请查看附图分项的覆盖说明。</p></div></section>
-<section id="conditions" class="section " aria-labelledby="conditions-title"><h2 id="conditions-title">控制与工况</h2><p class="copy">按触发条件、动作和后续状态核对；未公开的阈值和恢复条件须明确标注。</p><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">工况</th><th scope="col" role="columnheader">触发、动作与后续状态</th><th scope="col" role="columnheader">原文位置与意见</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">工况</span><div>照度等于开启阈值</div></td><td role="cell"><span class="cell-label" aria-hidden="true">触发、动作与后续状态</span><div>原稿未明示动作，需确认进入前状态与后续动作。</div></td><td role="cell"><span class="cell-label" aria-hidden="true">原文位置与意见</span><div>虚构说明书 [0018]<p><a class="issue-link" href="#issue-EX-01">EX-01</a></p></div></td></tr></tbody></table></div></section>
-<section id="search" class="section search-table" aria-labelledby="search-title"><h2 id="search-title">现有技术</h2><p class="intro">记录检索范围与限制，再按独立权利要求分别说明证据和初检判断。</p><h3>独立权利要求的检索判断</h3><div class="table-wrap claim-search"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">独立权利要求</th><th scope="col" role="columnheader">检索来源及范围</th><th scope="col" role="columnheader">新颖性</th><th scope="col" role="columnheader">创造性</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">独立权利要求</span><div><strong>权 1</strong></div></td><td role="cell"><span class="cell-label" aria-hidden="true">检索来源及范围</span><div><span class="copy">虚构示例未进行任何实际检索。</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">新颖性</span><div><span class="chip neutral">未执行</span><p class="copy">未执行，不能判断。</p></div></td><td role="cell"><span class="cell-label" aria-hidden="true">创造性</span><div><span class="chip neutral">未执行</span><p class="copy">未执行，不能判断。</p></div></td></tr></tbody></table></div></section>
-<section id="delivery" class="section " aria-labelledby="delivery-title"><h2 id="delivery-title">范围与交付</h2><div class="coverage"><div class="coverage-row"><div><span class="section-link" data-coverage-section="disclosure">技术交底</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="claims">权利要求</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><a class="section-link" href="#issues" data-filter-section="description">说明书</a><small>虚构填写示例；用于展示该分项的记录方式。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="drawings">附图</span><small>虚构填写示例；未提供图纸。</small></div><span class="chip warn">待材料</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="abstract">摘要</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="filing">申请信息</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="search">独权检索</span><small>虚构填写示例；未执行检索。</small></div><span class="chip warn">未核读</span></div></div><div class="table-wrap delivery-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">交付项</th><th scope="col" role="columnheader">文件交付</th><th scope="col" role="columnheader">人工复核</th><th scope="col" role="columnheader">说明</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">交付项</span><div>专利审核报告填写样板</div></td><td role="cell"><span class="cell-label" aria-hidden="true">文件交付</span><div><span class="chip good">已交付</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">人工复核</span><div>未作实际案件复核</div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明</span><div><span class="copy">仅演示模板。</span></div></td></tr><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">交付项</span><div>Word 双版本</div></td><td role="cell"><span class="cell-label" aria-hidden="true">文件交付</span><div><span class="chip neutral">本轮未要求</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">人工复核</span><div>不适用</div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明</span><div><span class="copy">本次只演示 HTML。</span></div></td></tr></tbody></table></div></section>
-    <footer><span>专利审核报告 · 证据与程序限制见正文</span><a href="#overview">返回概览 ↑</a></footer>
+  <div class="brand"><div class="container"><b><svg class="icon icon-document" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 2.5h9l4 4v15H5zM14 3v5h4M8 12h7M8 16h6"></path></svg>专利审核报告</b><span>申请前示例，无真实申请</span></div></div>
+  <header class="hero"><div class="container">
+    <div class="report-mast"><div><h1>种苗箱控制方案（虚构填写示例）</h1><p class="hero-intro"></p></div>
+      <dl class="report-totals"><div><dt>权利要求</dt><dd>2</dd></div><div><dt>审核意见</dt><dd>2</dd></div></dl>
+    </div>
+  </div></header>
+  <nav class="navigation" aria-label="报告章节"><div class="container"><a href="#guide">专利导读</a><a href="#todo">待办与权项</a><a href="#issues">审核意见</a><a href="#prior">现有技术检索</a><a href="#sources">核查底稿</a></div></nav>
+  <main id="main" class="container reading-sections" tabindex="-1">
+    <section id="guide" class="section mechanism-card" aria-labelledby="guide-title"><h2 id="guide-title">一眼看懂本专利</h2><div id="mechanism"><div class="guide-grid"><div><p class="guide-purpose">示例方案将光照传感器装在托盘旁、补光灯装在箱顶内侧。控制器读取照度，在低于阈值时打开补光灯；等值和恢复动作待确认。</p></div></div></div></section>
+<section id="todo" tabindex="-1"><div id="overview"><div class="sectitle"><h2 id="priority-title">优先待办</h2><span>1 项高优先级</span></div><div class="task-grid"><a class="task-card" href="#issue-EX-01"><span class="taskmeta"><span class="code">EX-01</span><span class="task-claims">全案事项</span></span><strong>开启阈值的等值动作待确认</strong><span class="task-note"><span class="task-role">控制研发</span><span class="task-action">确认等于阈值时的动作及恢复条件。</span></span></a></div><section id="atlas-map" class="mx-board" tabindex="-1"><h2 id="atlas-title">权项与意见关系图</h2><div class="mx-tools"><p>1 项有关联，1 项未单列意见。</p><div class="mx-switch" role="group" aria-label="权项显示范围" hidden><button data-rows="linked" aria-pressed="true" aria-controls="claim-rows">有关联 1 项</button><button data-rows="all" aria-pressed="false" aria-controls="claim-rows">显示全部 2 项</button></div></div><div class="mx-plotwrap matbox" tabindex="0" role="region" aria-label="权项与意见关系"><table class="mx-plot"><thead><tr><th>权项</th><th>技术主题及引用</th><th scope="col"><a href="#issue-EX-01">开启阈值的等值动作待确认<small>EX-01</small></a></th></tr></thead><tbody id="claim-rows"><tr data-linked="true"><th scope="row"><a href="#claim-text-1">权 1</a></th><td><span class="mx-subject">控制器根据照度控制箱顶补光灯</span><small>独权</small></td><td><a class="mx-hit" href="#issue-EX-01" aria-label="权 1 · EX-01 · 高优先级 · 开启阈值的等值动作待确认" data-preview="EX-01 · 高优先级 · 开启阈值的等值动作待确认"><i class="mx-mark high" aria-hidden="true"></i>高</a></td></tr><tr data-linked="false"><th scope="row"><a href="#claim-text-2">权 2</a></th><td><span class="mx-subject">传感器装在托盘旁</span><small>从权 · 引权 1</small></td><td><span class="mx-empty">—</span></td></tr></tbody></table></div><div class="mx-global"><b>全案事项</b><a class="mx-hit" href="#issue-EX-02" aria-label="EX-02 · 低优先级 · 传感器的安装位置已统一" data-preview="EX-02 · 低优先级 · 传感器的安装位置已统一"><i class="mx-mark low" aria-hidden="true"></i>EX-02</a> 传感器的安装位置已统一</div><p class="mx-preview" aria-live="polite" hidden>点选优先级标记可查看对应意见。</p></section></div></section>
+<section id="issues" class="section " aria-labelledby="issues-title"><h2 id="issues-title">审核意见</h2><div class="issue-view-switch" role="tablist" aria-label="审核意见阅读顺序" hidden><button id="priority-view-tab" type="button" role="tab" aria-controls="priority-view" aria-selected="true">按风险优先级查看</button><button id="source-view-tab" type="button" role="tab" aria-controls="source-view" aria-selected="false" tabindex="-1">按原稿位置查看</button></div><div id="priority-view" role="tabpanel" aria-labelledby="priority-view-tab"><div class="issue-controls" hidden><div class="priority-pills" role="group" aria-label="按优先级切换"><button type="button" data-priority-filter="" aria-pressed="true">全部 2</button><button type="button" data-priority-filter="high" aria-pressed="false">高 1</button><button type="button" data-priority-filter="low" aria-pressed="false">低 1</button></div><button class="issue-toggle" type="button" hidden>展开全部意见</button><output id="issue-count" class="visually-hidden" aria-live="polite"></output></div><div class="issue-list"><div class="priority-group" data-group="high"><h3>高优先级</h3><article class="issue" id="issue-EX-01" data-section="description" data-area="writing" data-status="pending" data-confirmation="technical" data-priority="high" tabindex="-1"><details class="issue-fold print-expand" open><summary><span class="issue-number">EX-01</span><span class="issue-lead"><strong class="issue-line">开启阈值的等值动作待确认</strong><span class="issue-meta">说明书撰写缺陷 · 控制研发</span></span><span class="chip danger">高优先级</span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="issue-body"><p class="issue-summary">示例：核对触发条件，保留待确认事实。</p><p class="issue-next"><strong>处理建议</strong> 确认后补充动作。位置：虚构说明书 [0018]</p><details class="core print-expand" id="core-EX-01"><summary><svg class="icon icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h6q3 0 3 3 0-3 3-3h6v15h-6q-3 0-3 2 0-2-3-2H3zM12 7v14"></path></svg><span>核心原文引证</span><small>1 条摘录</small><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><ul class="source-quotes"><li><span class="location">虚构说明书 [0018]</span><blockquote class="copy">照度低于 40 lx 时开启补光灯。</blockquote></li></ul></details><div class="peer-layout"><details class="issue-evidence print-expand peer" id="original-EX-01" tabindex="-1"><summary><span>查看判断依据和原文出处<small>1 处引文 · 原审核记录</small></span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="peer-pane"><h4>原文与位置</h4><ul class="source-quotes"><li><span class="location">虚构说明书 [0018]</span><blockquote class="copy">照度低于 40 lx 时开启补光灯。</blockquote></li></ul><div class="record-links" id="related-EX-01" tabindex="-1"><h4>关联记录</h4><p>1 条权项对照 · 0 条附图记录</p><ul><li><a href="#evidence-record-1"><span class="keep">权 1</span> · 照度控制</a></li></ul><p><a href="#conditions">相关工况记录</a></p></div><details class="review-extra print-expand" id="reason-EX-01" tabindex="-1"><summary><h3 id="reason-EX-01-title">技术推导</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><article class="causal-chain" id="causal-chain-4331" tabindex="-1"><h3>C1 · 关键依据缺失 · 关键缺口</h3><p><b>权 1</b> · 1；本例无择一结构</p><p><b>所回应的问题：</b>光照不足时需提供补光，且控制逻辑应说明边界和初始状态。</p><p class="reading-note">问题出处：虚构需求说明及说明书[0018]；等值动作意见EX-01</p><dl class="causal-facts"><dt>使用工况</dt><dd>托盘附近照度低于或恰等于开启阈值，含首次上电。</dd><dt>故障或待改进现象</dt><dd>低照度需要补光，恰等于阈值时补光灯状态未明示。</dd><dt>原因及待证环节</dt><dd>现有条件只覆盖低于阈值；等值时及首次进入边界的控制动作缺少交代。</dd><dt>当前权项的结构、步骤或条件</dt><dd>权1记载控制器根据光照传感器输出控制补光灯；具体阈值见虚构说明书。</dd><dt>怎样作用于原因</dt><dd>低于阈值时控制器开灯可增加照明；等值时没有已披露的动作依据，不能自行补成保持。</dd><dt>能够支持的效果</dt><dd>可说明低于阈值时开灯；无法据此保证所有边界和启动工况下的补光状态。</dd><dt>成立条件及边界</dt><dd>本例没有生长数据、照度分布实测或完整控制程序；不推断促进生长或均匀补光。</dd><dt>反向核查与相反证据</dt><dd>托盘旁的瞬时照度用于开灯判据。若改用长时平均值，短时遮挡可能被平滑，但是否应补光还取决于控制所需响应时间。首次上电恰等于阈值时，没有此前灯态可继承。灯可自动开启也不能据此证明照度均匀或改善幼苗生长。</dd></dl><h4>分环节依据</h4><ol><li><b>问题及原因 · 原文事实</b><p>虚构说明书[0018]</p><blockquote>照度低于 40 lx 时开启补光灯。</blockquote><p>说明低照度触发条件，没有交代等值动作。</p></li><li><b>结构与作用过程 · 工程推断</b><p>虚构权1与说明书[0018]</p><blockquote>控制器根据光照传感器输出控制补光灯。</blockquote><p>根据输出开灯可增加光源供给；这不规定未写出的分支。</p></li><li><b>效果及成立条件 · 待验证假设</b><p>等值及启动工况资料未提供</p><blockquote>未提供该工况的控制逻辑。</blockquote><p>不能将等值点灯态或全部工况覆盖当成已有事实。</p></li></ol><h4>缺口与下一步</h4><ul><li>阈值等值与初始状态的控制动作未明示，完整工况效果缺依据。</li></ul><p>取得控制逻辑后补写等值与启动分支，再复核权项、说明书和效果。</p><p><a href="#issue-EX-01">EX-01</a></p></article></details><details class="review-extra print-expand" id="review-log-EX-01" tabindex="-1"><summary><h3 id="review-log-EX-01-title">原审核记录（供复核）</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">开启阈值的等值动作待确认</p><p class="copy">示例：核对触发条件，保留待确认事实。</p><p class="copy">等值点没有明确动作；不能自行推断保持或关闭。</p><div class="decision-block"><h4>具体卡在哪</h4><ul><li><strong>核查对象</strong> 虚构说明书 [0018]</li></ul></div></details></div></details><details class="issue-edits print-expand peer" id="edit-EX-01" tabindex="-1"><summary><span>候选处理方式与原报告所列法律依据<small>1 项处理方式 · 原报告判断</small></span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="peer-pane"><p><span class="chip warn">待确认</span> <span class="chip neutral">待研发确认</span></p><p class="reading-note">以下为原审核记录。改法及法律判断的适用性须复核。</p><h4>改法与采纳条件</h4><ol class="treatments"><li><strong>虚构说明书 [0018]</strong><span class="sub">确认后补充动作</span><p class="stage-note"><b>当前稿件可考虑</b> 仅适用于此虚构申请前稿；新增技术事实须经研发确认。</p><p class="copy">确认后写出照度等于阈值时的实际动作。</p><p class="edit-detail"><b>采纳条件</b> 取得研发确认记录。</p><p class="edit-detail"><b>同步位置</b> 同步说明书、控制表与附图。</p></li></ol><div class="legal" id="law-EX-01" tabindex="-1"><h4>原报告的法律依据与判断</h4><span class="chip neutral">撰写或保护层次问题</span><p class="copy">仅演示撰写问题记录，没有取得真实专利或适用法律材料，未作法律定性。</p></div></div></details></div></div></details></article></div><div class="priority-group" data-group="low"><h3>低优先级</h3><article class="issue" id="issue-EX-02" data-section="description" data-area="writing" data-status="resolved" data-confirmation="none" data-priority="low" tabindex="-1"><details class="issue-fold print-expand"><summary><span class="issue-number">EX-02</span><span class="issue-lead"><strong class="issue-line">传感器的安装位置已统一</strong><span class="issue-meta" title="按审阅分项建议的处理角色">说明书撰写缺陷 · 代理师改稿或补检</span></span><span class="chip neutral">低优先级</span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="issue-body"><p class="issue-summary">示例：按回改文本核对位置表达。</p><p class="issue-next"><strong>处理建议</strong> 复核已统一的位置。位置：虚构说明书 [0019]</p><details class="core print-expand" id="core-EX-02"><summary><svg class="icon icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 4h6q3 0 3 3 0-3 3-3h6v15h-6q-3 0-3 2 0-2-3-2H3zM12 7v14"></path></svg><span>核心原文引证</span><small>1 条摘录</small><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><ul class="source-quotes"><li><span class="location">虚构说明书 [0019]</span><blockquote class="copy">光照传感器装在托盘旁。</blockquote></li></ul></details><div class="peer-layout"><details class="issue-evidence print-expand peer" id="original-EX-02" tabindex="-1"><summary><span>查看判断依据和原文出处<small>1 处引文 · 原审核记录</small></span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="peer-pane"><h4>原文与位置</h4><ul class="source-quotes"><li><span class="location">虚构说明书 [0019]</span><blockquote class="copy">光照传感器装在托盘旁。</blockquote></li></ul><details class="review-extra print-expand" id="review-log-EX-02" tabindex="-1"><summary><h3 id="review-log-EX-02-title">原审核记录（供复核）</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">传感器的安装位置已统一</p><p class="copy">示例：按回改文本核对位置表达。</p><p class="copy">示例记录原有位置名称不一致，回改后已按已确认方案统一。</p><div class="decision-block"><h4>具体卡在哪</h4><ul><li><strong>核查对象</strong> 虚构说明书 [0019]</li></ul></div></details></div></details><details class="issue-edits print-expand peer" id="edit-EX-02" tabindex="-1"><summary><span>候选处理方式与原报告所列法律依据<small>1 项处理方式 · 原报告判断</small></span><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="peer-pane"><p><span class="chip good">已解决</span> </p><p class="reading-note">以下为原审核记录。改法及法律判断的适用性须复核。</p><h4>改法与采纳条件</h4><ol class="treatments"><li><strong>虚构说明书 [0019]</strong><span class="sub">复核已统一的位置</span><p class="stage-note"><b>当前稿件可考虑</b> 仅适用于此虚构申请前稿；新增技术事实须经研发确认。</p><p class="copy">保留“装在托盘旁”的已确认表述。</p><p class="edit-detail"><b>采纳条件</b> 取得研发确认记录。</p><p class="edit-detail"><b>同步位置</b> 同步说明书、控制表与附图。</p></li></ol><div class="legal" id="law-EX-02" tabindex="-1"><h4>原报告的法律依据与判断</h4><span class="chip neutral">撰写或保护层次问题</span><p class="copy">仅演示撰写问题记录，没有取得真实专利或适用法律材料，未作法律定性。</p></div></div></details></div></div></details></article></div></div></div><div id="source-view" role="tabpanel" aria-labelledby="source-view-tab"><h3 class="source-review-view-title">按原稿位置查看</h3><section class="source-review-group" data-source-group="description"><h3>说明书</h3><article class="source-review-row" data-source-kind="description" data-source-order="18" data-source-suffix="" data-source-issue="EX-01"><h4><a href="#issue-EX-01" class="source-issue-link">EX-01</a> 开启阈值的等值动作待确认</h4><ul class="source-review-quotes"><li><b>虚构说明书 [0018]</b><p class="copy">照度低于 40 lx 时开启补光灯。</p></li></ul><div class="source-review-advice"><b>处理或修改建议</b><p class="copy">确认后写出照度等于阈值时的实际动作。</p></div></article><article class="source-review-row" data-source-kind="description" data-source-order="19" data-source-suffix="" data-source-issue="EX-02"><h4><a href="#issue-EX-02" class="source-issue-link">EX-02</a> 传感器的安装位置已统一</h4><ul class="source-review-quotes"><li><b>虚构说明书 [0019]</b><p class="copy">光照传感器装在托盘旁。</p></li></ul><div class="source-review-advice"><b>处理或修改建议</b><p class="copy">保留“装在托盘旁”的已确认表述。</p></div></article></section></div></section>
+<section id="prior" class="section search-table" aria-labelledby="prior-title"><h2 id="prior-title">现有技术与创造性检索</h2><div id="search"><div class="answer search-unrun"><div class="search-unrun-head"><h3>本轮判断 · 权 1</h3><div class="search-status"><span>新颖性 <span class="chip neutral">未执行</span></span> <span>创造性 <span class="chip neutral">未执行</span></span></div></div><p class="answer-conclusion">本轮尚无法判断新颖性和创造性。</p><div class="search-unrun-meta"><div><b>检索范围</b><ul><li id="search-1" tabindex="-1">虚构示例未进行任何实际检索。<button type="button" class="check-launch" data-worksheet="worksheet-1" hidden aria-haspopup="dialog" aria-controls="check-dialog" aria-label="整理补检清单 · 权 1"><svg class="icon icon-document" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 2.5h9l4 4v15H5zM14 3v5h4M8 12h7M8 16h6"></path></svg>整理补检清单</button></li></ul></div><span>对比文献：0 篇</span></div></div><div id="search-full" tabindex="-1"><details class="review-extra print-expand record" id="search-sources" tabindex="-1"><summary><h3 id="search-sources-title">对比文献、检索范围与限制</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="reading-note">文献检索风险与驳回理由须分别核查。未取得驳回决定时，原记录中两者的关联判断仅供追溯。</p></details></div><template id="worksheet-1" data-claim="权 1"><div class="check-focus"><b>核查重点</b><p>逐篇核对各项限定及其配合关系，记录原文位置，并标明仍缺的证据。</p></div><div class="check-columns"><div><h4>待查特征</h4><p>尚未登记逐项特征。请先按这项权利要求的原文拆分，再核对它们在同一方案中的配合。</p><p><b>权项要点</b>　控制器根据照度控制箱顶补光灯。</p></div><div><div class="check-group"><div class="check-heading"><h4>建议检索词</h4><button type="button" class="check-action" data-copy-terms>复制检索词</button></div><dl class="check-words"><dt>中文</dt><dd data-check-words>控制器根据照度控制箱顶补光灯</dd></dl></div><div class="check-group"><h4>已有对比文献 · 0 篇</h4><p>本项尚未关联对比文献。</p></div></div></div><p>接入智慧芽 MCP 可扩展本案的专利检索范围。补检权 1 时，审稿助手可在授权范围内自动检索智慧芽专利库，按待查特征列出相关文献及可核实的原文出处。</p></template><dialog id="check-dialog" aria-labelledby="check-title"><header class="check-heading"><div><h2 id="check-title" tabindex="-1">补检清单</h2><small>种苗箱控制方案（虚构填写示例）</small></div><button type="button" data-close-check aria-label="关闭补检清单"><svg class="icon icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></header><div class="check-scroll"><div data-check-body></div><footer class="check-footer"><div class="check-actions"><label><input type="checkbox" autocomplete="off" data-check-opt> 附上智慧芽积分活动与配置教程</label><button type="button" data-save-check>保存清单 HTML</button></div><div data-check-links></div><span role="status" aria-live="polite"></span></footer></div></dialog><template id="check-resources"><p><a href="https://app-u.jingsocial.com/surl/dcbC6k7e" target="_blank" rel="noopener noreferrer">申请智慧芽 MCP 积分</a></p><p><a href="https://open.zhihuiya.com/devportal/guides/mcp-installation" target="_blank" rel="noopener noreferrer">智慧芽 MCP 官方配置教程</a></p></template></div></section>
+<details class="review-extra print-expand archivebox" id="sources" tabindex="-1"><summary><svg class="icon icon-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h7l2 2h9v12H3z"></path></svg><h3 id="sources-title">核查底稿与过程留痕</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div id="quick-reference"><details class="review-extra print-expand" id="claim-overview" tabindex="-1"><summary><h3 id="claim-overview-title">权利要求索引（2 项，已附 0 项原文）</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="claim-index-line" id="claim-text-1" tabindex="-1"><strong>权 1</strong> <span>独权</span><small>本轮未提供该项全文。</small><a class="claim-issue-pill" href="#issue-EX-01" title="开启阈值的等值动作待确认" aria-label="EX-01 开启阈值的等值动作待确认">EX-01</a></div><div class="claim-index-line" id="claim-text-2" tabindex="-1"><strong>权 2</strong> <span>从权 · 引权 1</span><small>本轮未提供该项全文。</small></div></details><details class="review-extra print-expand" id="feature-matrix" tabindex="-1"><summary><h3 id="feature-matrix-title">独权特征矩阵</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">独权</th><th scope="col" role="columnheader">记录中的特征</th><th scope="col" role="columnheader">出处</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">独权</span><div><span class="keep">权 1</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">记录中的特征</span><div>照度控制</div></td><td role="cell"><span class="cell-label" aria-hidden="true">出处</span><div><a href="#evidence-record-1">查看出处</a></div></td></tr></tbody></table></div></details><details class="review-extra print-expand" id="mechanism-details" tabindex="-1"><summary><h3 id="mechanism-details-title">结构与工作原理</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">示例方案将光照传感器装在托盘旁、补光灯装在箱顶内侧。控制器读取照度，在低于阈值时打开补光灯；等值和恢复动作待确认。</p><details class="review-extra print-expand" id="claim-paths" tabindex="-1"><summary><h3 id="claim-paths-title">权利要求路径与技术要点</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">从属项继承其实际引用路径中的全部限定，再增加自身限定。兄弟项不自动组合；择一引用按各条路径分别核对。</p><ul><li><strong><span class="keep">权 1</span></strong> 控制器根据照度控制箱顶补光灯。<small>路径：1</small></li><li><strong><span class="keep">权 2</span></strong> 传感器装在托盘旁。<small>路径：1 → 2</small></li></ul></details></details><details class="review-extra print-expand matrix" id="evidence" tabindex="-1"><summary><h3 id="evidence-title">1 项权项特征逐条对照表</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="intro">逐行保留权项原文、说明书位置、附图观察和支持判断。同一权项的不同分支分别记录。</p><div class="toolbar" hidden><label hidden>权利要求<select id="claim-filter"><option value="">全部权项</option><option value="权 1">权 1</option></select></label><label hidden>图示状态<select id="visual-filter"><option value="">全部图示状态</option><option value="missing">附图缺失</option></select></label><button id="reset-evidence" type="button">重置筛选</button><output id="evidence-count" aria-live="polite"></output></div><p class="empty filter-empty" id="evidence-empty" hidden>没有符合当前筛选条件的权项记录。</p><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">权项与路径</th><th scope="col" role="columnheader">特征及原文</th><th scope="col" role="columnheader">说明书依据</th><th scope="col" role="columnheader">附图与支持判断</th><th scope="col" role="columnheader">关联意见</th></tr></thead><tbody role="rowgroup"><tr role="row" class="claim-group-start" id="evidence-record-1" tabindex="-1" data-claim="权 1" data-visual="missing" data-related="EX-01"><td role="cell"><span class="cell-label" aria-hidden="true">权项与路径</span><div><strong>权 1</strong><small>1</small></div></td><td role="cell"><span class="cell-label" aria-hidden="true">特征及原文</span><div><strong>照度控制</strong><blockquote><span class="copy">控制器根据光照传感器输出控制补光灯。</span></blockquote></div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明书依据</span><div><span class="copy">虚构说明书 [0018]，仅写低于阈值的动作。</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">附图与支持判断</span><div><strong>图 1（未提供）</strong><small>示例无实际 PDF 页码</small><p class="copy">未提供图纸，不能确认图示关系。</p><span class="chip warn">附图缺失</span> <span class="chip warn">部分有依据</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">关联意见</span><div><a class="issue-link" href="#issue-EX-01">EX-01</a></div></td></tr></tbody></table></div></details><details class="review-extra print-expand figure-table" id="figures" tabindex="-1"><summary><h3 id="figures-title">逐图核查与标号记录</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="intro">“图示可见”只表示下列观察已经核读；未在图中显示的事实另行核实。</p><div class="table-wrap"><p class="empty">本轮无逐图记录。请查看附图分项的覆盖说明。</p></div></details><details class="review-extra print-expand" id="conditions" tabindex="-1"><summary><h3 id="conditions-title">控制与工况</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">按触发条件、动作和后续状态核对；未公开的阈值和恢复条件须明确标注。</p><div class="table-wrap"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">工况</th><th scope="col" role="columnheader">触发、动作与后续状态</th><th scope="col" role="columnheader">原文位置与意见</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">工况</span><div>照度等于开启阈值</div></td><td role="cell"><span class="cell-label" aria-hidden="true">触发、动作与后续状态</span><div>原稿未明示动作，需确认进入前状态与后续动作。</div></td><td role="cell"><span class="cell-label" aria-hidden="true">原文位置与意见</span><div>虚构说明书 [0018]<p><a class="issue-link" href="#issue-EX-01">EX-01</a></p></div></td></tr></tbody></table></div></details></div><details class="review-extra print-expand case-files" id="case-files" tabindex="-1"><summary><h3 id="case-files-title">案件档案与核查边界</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><dl class="archive-meta"><div><dt>审核版本</dt><dd>虚构申请前稿 V1</dd></div><div><dt>报告用途</dt><dd>填写与交互演示</dd></div><div><dt>审阅立场</dt><dd>申请人稿件自查</dd></div><div><dt>法域</dt><dd>示例未指定，未作法律定性</dd></div><div><dt>审核阶段</dt><dd>申请前示例，无真实申请</dd></div><div><dt>人工复核</dt><dd>示例未进行人工案件复核</dd></div></dl><h3>原审核记录与核查范围</h3><p>以下保留原记录供复核，不作当前结论。</p><p class="copy">虚构种苗箱示例：照度控制在阈值等值和启动状态下的动作仍缺依据，尚不能证明覆盖全部声明工况。仅演示因果必查，不对应真实专利。</p><p class="copy">附图 · 示例未提供原图，附图对应关系未核读。</p><p class="copy">独权检索 · 示例未执行检索，不评价新颖性或创造性。</p><h4>原待办依据</h4><p class="copy">EX-01 · 控制研发 · 阈值等值动作。确认等于阈值时的动作及恢复条件。</p><div id="causal-review" tabindex="-1"><h4 id="causal-review-title">因果记录范围</h4><p class="copy">虚构填写示例，核查<span class="keep">权1</span>的照度控制及阈值边界；无真实专利、试验或法律结论。</p><div id="causal-overview" class="causal-alert"><b>技术因果对应尚未成立或仍有缺口</b><p>具体缺口见各条意见的证据抽屉。补全结构文字或缩小效果表述后，仍须核对依据是否足以支持结论。</p></div></div><details class="review-extra print-expand" id="reading-guide" tabindex="-1"><summary><h3 id="reading-guide-title">如何阅读意见和候选改法</h3><svg class="icon icon-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5.5 9 6.5 6 6.5-6"></path></svg></summary><p class="copy">意见编号用于关联证据。待核事项、处理进度和法律判断分别记录。</p></details><section id="delivery" class="section delivery-section" aria-labelledby="delivery-title"><h3 id="delivery-title">范围与交付</h3><div class="coverage"><div class="coverage-row"><div><span class="section-link" data-coverage-section="disclosure">技术交底</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="claims">权利要求</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><a class="section-link" href="#issue-EX-01">说明书</a><small>虚构填写示例；用于展示该分项的记录方式。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="drawings">附图</span><small>虚构填写示例；未提供图纸。</small></div><span class="chip warn">待材料</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="abstract">摘要</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="filing">申请信息</span><small>虚构填写示例；用于展示该分项的记录方式。</small><small class="coverage-note">本分项未单列审核意见。</small></div><span class="chip good">已核查</span></div><div class="coverage-row"><div><span class="section-link" data-coverage-section="search">独权检索</span><small>虚构填写示例；未执行检索。</small></div><span class="chip warn">未核读</span></div></div><div class="table-wrap delivery-table"><table role="table"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">交付项</th><th scope="col" role="columnheader">文件交付</th><th scope="col" role="columnheader">人工复核</th><th scope="col" role="columnheader">说明</th></tr></thead><tbody role="rowgroup"><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">交付项</span><div>专利审核报告填写样板</div></td><td role="cell"><span class="cell-label" aria-hidden="true">文件交付</span><div><span class="chip good">已交付</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">人工复核</span><div>未作实际案件复核</div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明</span><div><span class="copy">仅演示模板。</span></div></td></tr><tr role="row"><td role="cell"><span class="cell-label" aria-hidden="true">交付项</span><div>Word 双版本</div></td><td role="cell"><span class="cell-label" aria-hidden="true">文件交付</span><div><span class="chip neutral">本轮未要求</span></div></td><td role="cell"><span class="cell-label" aria-hidden="true">人工复核</span><div>不适用</div></td><td role="cell"><span class="cell-label" aria-hidden="true">说明</span><div><span class="copy">本次只演示 HTML。</span></div></td></tr></tbody></table></div></section></details></details>
+    <noscript><p class="print-fold-note">审核意见下方可顺序阅读原稿校对。打印前请手动展开核查底稿和折叠区。</p></noscript>
+    <footer class="report-footer"><a href="#guide">返回专利导读 <svg class="icon icon-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 12 6-6 6 6M12 6v14"></path></svg></a></footer>
   </main>
+  <dialog id="lightbox" aria-labelledby="photo-title"><div class="photo-head"><b id="photo-title">专利附图</b><div><a class="photo-origin">定位到附图原页</a> <button type="button" autofocus>关闭 <svg class="icon icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"></path></svg></button></div></div><div class="photo-body"></div></dialog>
   <script>"use strict";
 
 const byId = (id) => document.getElementById(id);
 function hashTarget(hash) {
   try { return byId(decodeURIComponent(hash.slice(1))); } catch { return null; }
 }
-const issueCards = Array.from(document.querySelectorAll("article.issue"));
 const evidenceRows = Array.from(document.querySelectorAll("tr[data-claim]"));
-const issueFields = ["issue-query", "section-filter", "issue-filter", "priority-filter", "confirmation-filter"].map(byId).filter(Boolean);
 const evidenceFields = ["claim-filter", "visual-filter"].map(byId);
-const searchable = new Map(issueCards.map(item => [item, item.textContent.toLowerCase()]));
 const sectionLinks = Array.from(document.querySelectorAll(".navigation a"));
 const sectionTargets = sectionLinks.map((link) => byId(link.hash.slice(1)));
 const navigation = document.querySelector(".navigation");
+function railNavigation() {
+  return getComputedStyle(navigation).getPropertyValue('--report-rail').trim() === '1';
+}
 function measureNavigation() {
   const previousHeight = parseFloat(document.documentElement.style.getPropertyValue("--nav-height"));
-  const height = navigation.getBoundingClientRect().height;
+  const height = railNavigation() ? 0 : navigation.getBoundingClientRect().height;
   const target = hashTarget(location.hash);
   const aligned = target && Number.isFinite(previousHeight) &&
     Math.abs(target.getBoundingClientRect().top - previousHeight - 18) < 2;
@@ -372,42 +1128,62 @@ function measureNavigation() {
 }
 measureNavigation();
 new ResizeObserver(measureNavigation).observe(navigation);
-let locatedIssue = null;
-
-const relatedIndex = {};
-for (const sectionId of ["evidence", "figures"]) {
-  const index = new Map();
-  for (const row of byId(sectionId).querySelectorAll("tr[data-related]")) {
-    for (const id of row.dataset.related.split(" ").filter(Boolean)) {
-      if (!index.has(id)) index.set(id, []);
-      index.get(id).push(row);
-    }
+const preview = document.querySelector(".mx-preview");
+if (preview) {
+  const instruction = preview.textContent;
+  let hovered = null;
+  function showPreview(link) {
+    preview.textContent = link?.dataset.preview || instruction;
   }
-  relatedIndex[sectionId] = index;
+  for (const link of document.querySelectorAll(".mx-hit")) {
+    link.addEventListener("mouseenter", () => { hovered = link; showPreview(link); });
+    link.addEventListener("mouseleave", () => { hovered = null; showPreview(document.activeElement); });
+    link.addEventListener("focus", () => showPreview(link));
+    link.addEventListener("blur", () => showPreview(hovered));
+  }
+  preview.hidden = false;
 }
 
-function populateRelated(panel) {
-  if (panel.dataset.loaded) return;
-  for (const record of panel.querySelectorAll(".related-records")) {
-    const rows = relatedIndex[record.dataset.source].get(panel.dataset.issue);
-    if (!rows?.length) continue;
-    const original = rows[0].closest("table");
-    const table = original.cloneNode(false);
-    table.classList.add("related-table");
-    const head = original.tHead.cloneNode(true);
-    head.rows[0].lastElementChild.remove();
-    table.append(head);
-    const body = table.createTBody();
-    body.setAttribute("role", "rowgroup");
-    for (const row of rows) {
-      const copy = body.insertRow();
-      copy.setAttribute("role", "row");
-      for (const cell of Array.from(row.cells).slice(0, -1)) copy.append(cell.cloneNode(true));
-    }
-    record.querySelector(".related-fallback").hidden = true;
-    record.append(table);
+const issueControls = document.querySelector(".issue-controls");
+const priorityPills = [...document.querySelectorAll("[data-priority-filter]")];
+const issueGroups = [...document.querySelectorAll(".priority-group")];
+let activePriority = "";
+
+const reviewTabs = [...document.querySelectorAll(".issue-view-switch [role=tab]")];
+function selectReviewView(tab, focus = false) {
+  for (const button of reviewTabs) {
+    const selected = button === tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    byId(button.getAttribute("aria-controls")).hidden = !selected;
   }
-  panel.dataset.loaded = "true";
+  if (focus) tab.focus();
+}
+if (reviewTabs.length) {
+  selectReviewView(reviewTabs[0]);
+  reviewTabs[0].parentElement.hidden = false;
+  reviewTabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectReviewView(tab));
+    tab.addEventListener("keydown", event => {
+      const target = {ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: reviewTabs.length - 1}[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      selectReviewView(reviewTabs[(target + reviewTabs.length) % reviewTabs.length], true);
+    });
+  });
+}
+
+function selectPriority(priority, announce = true) {
+  activePriority = priority;
+  let visible = 0;
+  for (const group of issueGroups) {
+    group.hidden = Boolean(priority && group.dataset.group !== priority);
+    if (!group.hidden) visible += group.querySelectorAll("article.issue").length;
+  }
+  for (const button of priorityPills) {
+    button.setAttribute("aria-pressed", String(button.dataset.priorityFilter === priority));
+  }
+  if (announce && issueControls) byId("issue-count").textContent = "显示 " + visible + " 条意见";
 }
 
 function filter(items, predicate, prefix, noun) {
@@ -419,26 +1195,6 @@ function filter(items, predicate, prefix, noun) {
   }
   byId(prefix + "-count").textContent = "显示 " + count + " / " + items.length + " " + noun;
   byId(prefix + "-empty").hidden = count > 0;
-}
-
-function updateIssues() {
-  if (!issueCards.length) return;
-  const [query, section, status, priority, confirmation] = issueFields.map(field => field.value.trim().toLowerCase());
-  let matches = 0;
-  let exception = null;
-  for (const item of issueCards) {
-    const match = (!section || item.dataset.section === section) && (!status || item.dataset.status === status) &&
-      (!priority || item.dataset.priority === priority) && (!confirmation || item.dataset.confirmation === confirmation) &&
-      (!query || searchable.get(item).includes(query));
-    const outside = !match && item === locatedIssue;
-    item.hidden = !match && !outside;
-    item.querySelector(".filter-exception").hidden = !outside;
-    if (match) matches += 1;
-    if (outside) exception = item;
-  }
-  byId("issue-count").textContent = "匹配 " + matches + " / " + issueCards.length + " 条意见" +
-    (exception ? "，另显示定位项 " + exception.id.slice(6) : "");
-  byId("issue-empty").hidden = matches > 0 || Boolean(exception);
 }
 
 function updateEvidence() {
@@ -455,30 +1211,30 @@ function reset(fields, update) {
 function revealIssue(hash) {
   measureNavigation();
   const target = hashTarget(hash);
-  const issue = target?.closest("article.issue");
   if (!target) return;
-  if (!issue) {
-    for (const panel of document.querySelectorAll("details")) {
-      if (panel === target || panel.contains(target)) panel.open = true;
-    }
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: "start" });
-    return;
+  const tab = reviewTabs.find(button => target.closest("#" + button.getAttribute("aria-controls")));
+  if (tab) selectReviewView(tab);
+  const issue = target.closest("article.issue");
+  if (issue) {
+    if (activePriority && issue.dataset.priority !== activePriority) selectPriority(issue.dataset.priority);
+    const fold = issue.querySelector(':scope > .issue-fold');
+    if (target === issue && fold) fold.open = true;
   }
-  locatedIssue = issue;
-  updateIssues();
-  const panel = target.closest("details");
-  if (panel) {
+  if (target.matches('tr[data-claim][hidden]')) reset(evidenceFields, updateEvidence);
+  for (let panel = target.closest("details"); panel; panel = panel.parentElement.closest("details")) {
     panel.open = true;
-    if (panel.classList.contains("related")) populateRelated(panel);
   }
-  for (const parent of document.querySelectorAll("details")) { if (parent.contains(target)) parent.open = true; }
-  target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: "start" });
+  const focus = target.tagName === "DETAILS" ? target.querySelector("summary") : target;
+  if (!focus.hasAttribute("tabindex") && focus.tagName !== "SUMMARY") focus.tabIndex = -1;
+  focus.focus({preventScroll:true});
+  focus.scrollIntoView({block:"start",behavior:target.classList.contains("record") && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant"});
+  focus.classList.remove("arrived");
+  requestAnimationFrame(() => focus.classList.add("arrived"));
 }
 
 function updateSection() {
-  const readingLine = navigation.getBoundingClientRect().bottom + 28;
+  const navBox = navigation.getBoundingClientRect();
+  const readingLine = (railNavigation() || navBox.top > 2 ? 0 : navBox.bottom) + 32;
   let current = 0;
   for (const [index, section] of sectionTargets.entries()) {
     if (section.getBoundingClientRect().top <= readingLine) current = index;
@@ -486,7 +1242,11 @@ function updateSection() {
   const last = sectionTargets.length - 1;
   if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2 &&
       sectionTargets[last].getBoundingClientRect().top < window.innerHeight) {
-    current = last;
+    // A short document can hit the scroll limit before its requested heading reaches the top.
+    const target = hashTarget(location.hash);
+    const targetTop = target?.getBoundingClientRect().top;
+    const requested = target ? sectionTargets.findIndex(section => section.contains(target)) : -1;
+    current = requested >= 0 && targetTop >= navBox.bottom - 3 && targetTop < innerHeight ? requested : last;
   }
   for (const [index, link] of sectionLinks.entries()) {
     if (index === current) link.setAttribute("aria-current", "location");
@@ -494,16 +1254,12 @@ function updateSection() {
   }
 }
 
-if (issueCards.length) {
-  byId("issues").querySelector(".toolbar").hidden = false;
-  for (const field of issueFields) field.addEventListener("input", () => {
-    locatedIssue = null;
-    updateIssues();
-  });
-  byId("reset-issues").addEventListener("click", () => {
-    locatedIssue = null;
-    reset(issueFields, updateIssues);
-  });
+if (issueControls) {
+  issueControls.hidden = false;
+  for (const pill of priorityPills) {
+    pill.addEventListener("click", () => selectPriority(pill.dataset.priorityFilter));
+  }
+  selectPriority("", false);
 }
 if (evidenceRows.length) {
   byId("evidence").querySelector(".toolbar").hidden = false;
@@ -515,27 +1271,35 @@ document.addEventListener("click", (event) => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const link = event.target.closest("a");
   if (!link) return;
-  if (link.hash === "#reading-guide") {
-    const origin = link.closest(".edits");
-    const back = byId("guide-return");
-    if (origin && back) {
-      back.href = "#" + origin.id;
-      back.textContent = "返回 " + origin.id.slice(5) + " 的修改建议";
-      back.hidden = false;
-    }
-  }
-  if (link.dataset.filterSection && issueCards.length &&
-      Array.from(byId("section-filter").options).some(option => option.value === link.dataset.filterSection)) {
-    locatedIssue = null;
-    for (const field of issueFields) field.value = "";
-    byId("section-filter").value = link.dataset.filterSection;
-    updateIssues();
-  }
   if (link.getAttribute("href")?.startsWith("#") && link.hash === location.hash) revealIssue(link.hash);
 });
-for (const panel of document.querySelectorAll("details.related")) {
-  panel.addEventListener("toggle", () => { if (panel.open) populateRelated(panel); });
+const issueToggle = document.querySelector(".issue-toggle");
+const issueFolds = Array.from(document.querySelectorAll(".issue-fold"));
+if (issueToggle && issueFolds.length) {
+  const allOpen = () => issueFolds.every(fold => fold.open);
+  const refresh = () => {
+    const open = allOpen();
+    issueToggle.textContent = open ? "收起全部意见" : "展开全部意见";
+    issueToggle.setAttribute("aria-pressed", String(open));
+  };
+  issueToggle.addEventListener("click", () => {
+    const open = !allOpen();
+    if (open && activePriority) selectPriority("");
+    for (const fold of issueFolds) fold.open = open;
+    refresh();
+  });
+  for (const fold of issueFolds) fold.addEventListener("toggle", refresh);
+  refresh();
+  issueToggle.hidden = false;
 }
+document.addEventListener("click", event => {
+  const link = event.target.closest("a.source-issue-link");
+  if (link && link.hash === location.hash && !event.ctrlKey && !event.metaKey &&
+      !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+    revealIssue(link.hash);
+  }
+});
 window.addEventListener("hashchange", () => {
   revealIssue(location.hash);
   updateSection();
@@ -546,21 +1310,236 @@ window.addEventListener("load", () => requestAnimationFrame(() => {
   revealIssue(location.hash);
   updateSection();
 }));
-updateIssues();
 updateEvidence();
 revealIssue(location.hash);
 updateSection();
 
-      let closedForPrint = null;
-      window.addEventListener('beforeprint', () => {
-        if (closedForPrint !== null) return;
-        closedForPrint = Array.from(document.querySelectorAll('details.review-extra:not([open]), details.legal:not([open])'));
-        closedForPrint.forEach(panel => { panel.open = true; });
-      });
-      window.addEventListener('afterprint', () => {
-        (closedForPrint || []).forEach(panel => { panel.open = false; });
-        closedForPrint = null;
-      });
+let closedForPrint = null;
+window.addEventListener("beforeprint", () => {
+  if (closedForPrint !== null) return;
+  closedForPrint = Array.from(document.querySelectorAll("details.print-expand:not([open])"));
+  for (const panel of closedForPrint) panel.open = true;
+});
+window.addEventListener("afterprint", () => {
+  for (const panel of closedForPrint || []) panel.open = false;
+  closedForPrint = null;
+});
+
+const switches = document.querySelector(".mx-switch");
+if (switches) {
+  switches.hidden = false;
+  const board = switches.closest(".mx-board");
+  board.classList.add("only-linked");
+  switches.addEventListener("click", event => {
+    const selected = event.target.closest("button[data-rows]");
+    if (!selected) return;
+    board.classList.toggle("only-linked", selected.dataset.rows === "linked");
+    for (const button of switches.querySelectorAll("button")) button.setAttribute("aria-pressed", String(button === selected));
+  });
+}
+
+const photo = byId("lightbox");
+let photoSource;
+document.addEventListener("click", event => {
+  const link = event.target.closest("a[data-photo]");
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || typeof photo.showModal !== "function") return;
+  const original = byId(link.dataset.photo)?.querySelector("img");
+  if (!original) return;
+  event.preventDefault();
+  photoSource = link;
+  photo.querySelector(".photo-origin").setAttribute("href",link.hash);
+  byId("photo-title").textContent = original.alt;
+  photo.querySelector(".photo-body").replaceChildren(original.cloneNode());
+  photo.showModal();
+  photo.querySelector(".photo-body").scrollTop = 0;
+});
+photo.querySelector(".photo-origin").addEventListener("click", event => {
+  event.preventDefault();
+  const hash = event.currentTarget.hash;
+  photoSource = null;
+  photo.close();
+  if (location.hash === hash) revealIssue(hash);
+  else location.hash = hash;
+});
+photo.querySelector("button").addEventListener("click", () => photo.close());
+photo.addEventListener("click", event => { if (event.target === photo) photo.close(); });
+photo.addEventListener("close", () => {
+  photo.querySelector(".photo-body").replaceChildren();
+  photoSource?.focus({preventScroll:true});
+});
+
+// The lightbox uses the registered full sheet. Trim margins only in the guide thumbnail.
+function preparePreview(image) {
+  const sample = document.createElement("canvas");
+  const scale = Math.min(1, 1400 / Math.max(image.naturalWidth, image.naturalHeight));
+  if (!scale || !Number.isFinite(scale)) return;
+  sample.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  sample.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const ctx = sample.getContext("2d", {willReadFrequently: true});
+  if (!ctx) return;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, sample.width, sample.height);
+  ctx.drawImage(image, 0, 0, sample.width, sample.height);
+  const {data} = ctx.getImageData(0, 0, sample.width, sample.height);
+  // Locate separated ink bands. The source image and its accessibility label stay intact.
+  const bands = [];
+  for (let y = 0; y < sample.height; y++) {
+    let left = sample.width, right = -1;
+    for (let x = 0; x < sample.width; x++) {
+      const i = 4 * (y * sample.width + x);
+      if (Math.min(data[i], data[i + 1], data[i + 2]) > 218) continue;
+      left = Math.min(left, x);
+      right = x;
+    }
+    if (right < left) continue;
+    const last = bands[bands.length - 1];
+    if (last && y - last.bottom <= 3) {
+      last.left = Math.min(left, last.left);
+      last.right = Math.max(right, last.right);
+      last.bottom = y;
+    } else bands.push({left, right, top: y, bottom: y});
+  }
+  if (!bands.length) return;
+  if (image.dataset.sheet === "true" && bands.length > 2) {
+    const header = bands[0], footer = bands[bands.length - 1];
+    if (header.bottom < sample.height * .10 && header.right - header.left > sample.width * .65) {
+      bands.shift();
+      // Some patent sheets separate the page heading from its thin horizontal rule.
+      const rule = bands[0];
+      if (bands.length > 2 && rule.bottom < sample.height * .10 &&
+          rule.bottom - rule.top <= 2 && rule.top - header.bottom <= sample.height * .012 &&
+          Math.abs(rule.left - header.left) < sample.width * .02 &&
+          Math.abs(rule.right - header.right) < sample.width * .02) bands.shift();
+    }
+    if (footer.top > sample.height * .87 && footer.right - footer.left < sample.width * .08 &&
+        footer.top - bands[bands.length - 2].bottom > sample.height * .08) bands.pop();
+  }
+  function bounds(items) {
+    return {x: Math.min(...items.map(b => b.left)), y: items[0].top,
+            right: Math.max(...items.map(b => b.right)), bottom: items[items.length - 1].bottom};
+  }
+  const whole = bounds(bands);
+  let boxes = [whole];
+  // A sheet with two registered figures may be arranged vertically. Reflow only across whitespace.
+  if (image.dataset.figureCount === "2" && whole.bottom - whole.y > (whole.right - whole.x) * 1.4) {
+    let split = 0, largest = 0, afterCaption = false;
+    for (let i = 1; i < bands.length; i++) {
+      const gap = bands[i].top - bands[i - 1].bottom;
+      const fraction = (bands[i].top - whole.y) / (whole.bottom - whole.y);
+      if (fraction <= .39 || fraction >= .62 || gap <= sample.height * .012) continue;
+      const previous = bands[i - 1], next = bands[i], width = whole.right - whole.x;
+      const caption = previous.right - previous.left < width * .18 && next.right - next.left > width * .45;
+      if ((!afterCaption && caption) || (afterCaption === caption && gap > largest)) {
+        split = i;
+        largest = gap;
+        afterCaption = caption;
+      }
+    }
+    if (split && largest > sample.height * .012) boxes = [bounds(bands.slice(0,split)), bounds(bands.slice(split))];
+  }
+  const pad = 8;
+  const crop = document.createElement("canvas");
+  crop.width = boxes.reduce((w,box) => w + box.right - box.x + 1 + pad * 2, 0);
+  crop.height = Math.max(...boxes.map(box => box.bottom - box.y + 1)) + pad * 2;
+  const preview = crop.getContext("2d");
+  if (!preview) return;
+  let offset = pad;
+  for (const box of boxes) {
+    const width = box.right - box.x + 1, height = box.bottom - box.y + 1;
+    preview.drawImage(sample, box.x, box.y, width, height, offset, (crop.height - height) / 2, width, height);
+    offset += width + pad * 2;
+  }
+  crop.setAttribute("aria-hidden", "true");
+  image.parentElement.append(crop);
+}
+for (const image of document.querySelectorAll(".guide-figure img")) {
+  image.decode().then(() => preparePreview(image)).catch(() => {});
+}
+
+const checkDialog = byId("check-dialog");
+if (checkDialog && typeof checkDialog.showModal === "function") {
+  const body = checkDialog.querySelector("[data-check-body]");
+  const title = byId("check-title");
+  const opt = checkDialog.querySelector("[data-check-opt]");
+  const links = checkDialog.querySelector("[data-check-links]");
+  const status = checkDialog.querySelector('[role="status"]');
+  let opener;
+
+  function resources() {
+    links.replaceChildren();
+    if (opt.checked) links.append(byId("check-resources").content.cloneNode(true));
+  }
+  for (const button of document.querySelectorAll("[data-worksheet]")) {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const sheet = byId(button.dataset.worksheet);
+      opener = button;
+      title.textContent = sheet.dataset.claim + " 补检清单";
+      body.replaceChildren(sheet.content.cloneNode(true));
+      opt.checked = false;
+      resources();
+      status.textContent = "";
+      checkDialog.showModal();
+      checkDialog.querySelector(".check-scroll").scrollTop = 0;
+      title.focus();
+    });
+  }
+  opt.addEventListener("change", resources);
+  checkDialog.querySelector("[data-close-check]").addEventListener("click", () => checkDialog.close());
+  checkDialog.addEventListener("click", event => {
+    if (event.target === checkDialog) {
+      const box = checkDialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) checkDialog.close();
+    }
+  });
+  checkDialog.addEventListener("close", () => {
+    body.replaceChildren();
+    links.replaceChildren();
+    opener?.focus({preventScroll: true});
+  });
+  body.addEventListener("click", async event => {
+    if (!event.target.closest("[data-copy-terms]")) return;
+    const fields = Array.from(body.querySelectorAll("[data-check-words]"));
+    const text = fields.map(field => field.previousElementSibling.textContent + "　" + field.textContent).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      status.textContent = "检索词已复制。";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(body.querySelector(".check-words"));
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status.textContent = "已选中检索词，可使用系统复制命令。";
+    }
+  });
+  checkDialog.querySelector("[data-save-check]").addEventListener("click", () => {
+    const name = title.textContent + " · " + checkDialog.querySelector("header small").textContent;
+    const saved = document.implementation.createHTMLDocument(name);
+    saved.documentElement.lang = "zh-CN";
+    const charset = saved.createElement("meta");
+    charset.setAttribute("charset", "utf-8");
+    const viewport = saved.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    const style = saved.createElement("style");
+    style.textContent = "body{max-width:52rem;margin:2rem auto;padding:0 1.2rem;font:16px/1.65 system-ui,sans-serif;color:#24372e}h1{font-size:1.6rem}h4{font-size:1.05rem;margin-bottom:.4rem}a{color:#235e50}small{display:block;color:#53655c}ul{padding-left:1.4rem}li,dd{margin-bottom:.65rem}p,li,dd{overflow-wrap:anywhere}.check-code{font-family:monospace;font-weight:bold}.check-features li div{display:inline}dt{font-weight:bold}dd{margin-left:0}";
+    saved.head.prepend(charset, viewport, style);
+    const header = saved.createElement("h1");
+    header.textContent = name;
+    saved.body.append(header, body.cloneNode(true));
+    saved.body.querySelectorAll("button").forEach(button => button.remove());
+    if (opt.checked) saved.body.append(links.cloneNode(true));
+    const blob = new Blob(["<!doctype html>\n", saved.documentElement.outerHTML], {type: "text/html;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_").slice(0, 120) + ".html";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "已生成清单 HTML。";
+  });
+}
 </script>
-</body>
-</html>
+</body></html>

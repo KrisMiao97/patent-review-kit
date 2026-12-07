@@ -79,6 +79,28 @@ def source_links(value, allowed, path):
     require_unique(value, path)
 
 
+# Paths from the approved offline report specimen, drawn on a 24-unit grid.
+ICON_PATHS = {
+    "document": "M5 2.5h9l4 4v15H5zM14 3v5h4M8 12h7M8 16h6",
+    "warning": "M12 3 22 20H2zM12 9v5M12 16.5v.8",
+    "forward": "m9 5 7 7-7 7",
+    "expand": "M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5",
+    "chevron": "m5.5 9 6.5 6 6.5-6",
+    "book": "M3 4h6q3 0 3 3 0-3 3-3h6v15h-6q-3 0-3 2 0-2-3-2H3zM12 7v14",
+    "folder": "M3 6h7l2 2h9v12H3z",
+    "up": "m6 12 6-6 6 6M12 6v14",
+    "down": "m6 12 6 6 6-6M12 18V4",
+    "close": "M6 6l12 12M18 6 6 18",
+}
+
+
+def icon(name):
+    """Decorative icon next to a text label; never a separate focus target."""
+    return (f'<svg class="icon icon-{name}" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            f'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" '
+            f'aria-hidden="true" focusable="false"><path d="{ICON_PATHS[name]}"></path></svg>')
+
+
 def e(value):
     return html.escape(str(value), quote=True)
 

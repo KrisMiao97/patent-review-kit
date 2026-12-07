@@ -9,7 +9,9 @@ import render_review as report
 from amendment_review import validate_amendment
 from causal_review import validate_causal
 from figure_priority_review import issue_priority, validate_figure_priority
-from search_evidence_review import validate_search_coverage, validate_search_row
+from search_evidence_review import (
+    validate_reference_origins, validate_reference_records, validate_search_coverage, validate_search_row,
+)
 
 
 def skeleton():
@@ -186,11 +188,14 @@ def validate_search_section(data, _version, check):
     refs = check("references", reference_ids, data)
     findings = list(report.rows(data, "search"))
     ready = []
+    comparison_checks = []
     for item, path in findings:
         if check(path, validate_search_shape, item, path):
             ready.append(item)
             if refs is not None:
-                check(path, validate_search_row, item, path, refs)
+                comparison_checks.append(check(path, validate_search_row, item, path, refs))
+    if refs is not None and len(comparison_checks) == len(findings) and all(comparison_checks):
+        check("references", validate_reference_records, data)
     check("search.claim", report.require_unique, [row["claim"] for row in ready], "search.claim")
     if "search_common" in data:
         check("report.search_common", report.record, data, "report", ("search_common",))
@@ -285,7 +290,9 @@ def finalize_prefill(base, candidate, snapshot_path):
 
     result = report.validate(candidate)
     snapshot = load_snapshot(snapshot_path)
-    diagnostics, _ = check_review_quotes(result, snapshot)
+    validate_reference_origins(result, snapshot)
+    notices = []
+    diagnostics, _ = check_review_quotes(result, snapshot, warnings=notices)
     index = DraftIndex(snapshot)
     for chain in result["causal_review"]["chains"]:
         if chain["status"] != "supported":
@@ -296,9 +303,11 @@ def finalize_prefill(base, candidate, snapshot_path):
             if PLACEHOLDER.fullmatch(normalized(quote)):
                 reason = "有依据的因果链仍含未核原文占位"
             elif evidence["kind"] == "document" and not is_external(evidence):
-                reason = index.diagnose(quote, locations(evidence["location"]))
+                reason = index.diagnose(quote, locations(evidence["location"]), warnings=notices)
             if reason:
                 diagnostics.append(f'因果链 {chain["id"]} · {evidence["link"]}：{reason}')
+    for notice in notices:
+        print(f"原文校验提示：{notice}", file=sys.stderr)
     if diagnostics:
         raise ValueError("定稿引文回源失败：\n" + "\n".join(diagnostics))
     return result
@@ -343,6 +352,7 @@ def main():
             return
         data = read_object(args.input)
         errors = find_errors(data, args.section)
+        snapshot = None
         if args.source is not None or args.snapshot is not None:
             from draft_quotes import check_review_quotes
             from extract_draft import extract, load_snapshot
@@ -352,7 +362,10 @@ def main():
             except (OSError, ValueError, RecursionError) as error:
                 errors.append(f"原文回源失败：{error}")
             else:
-                quotes, skipped = check_review_quotes(data, snapshot, args.section)
+                notices = []
+                quotes, skipped = check_review_quotes(data, snapshot, args.section, warnings=notices)
+                for notice in notices:
+                    print(f"原文校验提示：{notice}", file=sys.stderr)
                 for item in skipped:
                     print(f"跳过摘录校验：{item}", file=sys.stderr)
                 if args.snapshot is not None:
@@ -365,6 +378,8 @@ def main():
                 else:
                     for item in quotes:
                         print(f"原文校验警告：{item}", file=sys.stderr)
+        if not errors and (not args.section or "search" in args.section):
+            validate_reference_origins(data, snapshot)
     except (OSError, ValueError, RecursionError) as error:
         parser.exit(2, f"处理失败：{error}\n")
     if errors:

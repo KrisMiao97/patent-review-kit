@@ -2,18 +2,25 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f9f6">
   <title>$title</title>
   <style>$styles</style>
 </head>
 <body>
   <a class="skip" href="#main">跳到报告正文</a>
-  <header class="hero"><div class="container"><h1>$title</h1><dl class="patent-meta">$metadata</dl></div></header>
+  <div class="brand"><div class="container"><b>${brand_icon}专利审核报告</b><span>$report_label</span></div></div>
+  <header class="hero"><div class="container">
+    <div class="report-mast"><div><h1>$heading</h1><p class="hero-intro">$header_meta</p></div>
+      <dl class="report-totals"><div><dt>权利要求</dt><dd>$claim_count</dd></div><div><dt>审核意见</dt><dd>$issue_count</dd></div></dl>
+    </div>$hero_warnings
+  </div></header>
   <nav class="navigation" aria-label="报告章节"><div class="container">$navigation</div></nav>
-  <main id="main" class="container" tabindex="-1">
+  <main id="main" class="container reading-sections" tabindex="-1">
     $body
-    <footer><span>专利审核报告 · 证据与程序限制见正文</span><a href="#overview">返回概览 ↑</a></footer>
+    <noscript><p class="print-fold-note">审核意见下方可顺序阅读原稿校对。打印前请手动展开核查底稿和折叠区。</p></noscript>
+    <footer class="report-footer"><a href="#guide">返回专利导读 $up_icon</a></footer>
   </main>
+  <dialog id="lightbox" aria-labelledby="photo-title"><div class="photo-head"><b id="photo-title">专利附图</b><div><a class="photo-origin">定位到附图原页</a> <button type="button" autofocus>关闭 $close_icon</button></div></div><div class="photo-body"></div></dialog>
   <script>$script</script>
-</body>
-</html>
+</body></html>

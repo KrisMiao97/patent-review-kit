@@ -3,6 +3,7 @@
 from collections import defaultdict
 from dataclasses import dataclass
 import re
+from unicodedata import normalize
 
 from extract_draft import check_digest, normalized
 
@@ -19,7 +20,14 @@ P_LOCATION = re.compile(
 MAX_PARAGRAPH_SPAN = 500
 CJK = r"\u3007\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af"
 CJK_PUNCTUATION = r"\u3001\u3002\u3008-\u301f\u2018-\u201d,.;:!?\(\)\[\]"
-CJK_SPACE = re.compile(rf"(?<=[{CJK}{CJK_PUNCTUATION}]) (?=[{CJK}{CJK_PUNCTUATION}])")
+CJK_SIDE = CJK + CJK_PUNCTUATION + "，．；：！？（）［］｛｝"
+CJK_SPACE = re.compile(rf"(?<=[{CJK_SIDE}]) (?=[{CJK_SIDE}A-Za-z0-9])|(?<=[A-Za-z0-9]) (?=[{CJK_SIDE}])")
+UNIT_SPACE = re.compile(r"(?<=\d) (?=(?:pF|nF|uF|μF|mF|kHz|MHz|GHz|Hz|mm|cm|nm|kg|mA|kV|mV|MPa|Pa)(?![A-Za-z0-9_]))")
+# Preserve punctuation width in primary matching. The second pass translates
+# only equivalent width forms, without deleting or replacing a delimiter.
+WIDTH_PUNCTUATION = "，．；：！？（）［］｛｝"
+WIDTH_FORM = str.maketrans({char: normalize("NFKC", char) for char in WIDTH_PUNCTUATION})
+WIDTH_SPLIT = re.compile(f"([{WIDTH_PUNCTUATION}])")
 LABEL_LOCATION = re.compile(r"\[([0-9]{1,8})\]")
 EXTERNAL = re.compile(r"^(?:外部(?:对比)?文献|对比(?:文献|文件)|现有技术文献|prior[- ]art(?: document)?)(?=[\s0-9:：\[（(]|$)", re.I)
 PLACEHOLDER = re.compile(
@@ -77,7 +85,18 @@ def locations(value):
 
 
 def quote_normalized(text):
-    return CJK_SPACE.sub("", normalized(text))
+    raw = "".join(part if part in WIDTH_PUNCTUATION else normalize("NFKC", part)
+                  for part in WIDTH_SPLIT.split(text))
+    return UNIT_SPACE.sub("", CJK_SPACE.sub("", " ".join(raw.split())))
+
+
+def contiguous_excerpt(quote, source):
+    if quote not in source:
+        return False
+    word = r"[A-Za-z0-9_]"
+    before = rf"(?<!{word})" if re.match(word, quote[0]) else ""
+    after = rf"(?!{word})" if re.match(word, quote[-1]) else ""
+    return re.search(before + re.escape(quote) + after, source) is not None
 
 
 def base_issue_locations(issue):
@@ -174,12 +193,12 @@ class DraftIndex:
             parts.append(f"{page}第{number}段{label}")
         return "、".join(parts)
 
-    def _locate_in_claims(self, quote, claim_numbers, allowed=None):
+    def _locate_in_claims(self, quote, claim_numbers, allowed=None, fold=lambda text: text):
         matches = []
         for number in claim_numbers:
             for segments, whole in self.claims.get(number, ()):
                 if allowed is None or all(p in allowed for p, _ in segments):
-                    if quote in whole:
+                    if contiguous_excerpt(quote, fold(whole)):
                         matches.append((number, tuple(p for p, _ in segments)))
                 else:
                     # A range can cover only part of a claim. Keep consecutive
@@ -189,17 +208,28 @@ class DraftIndex:
                         if paragraph in allowed:
                             group.append((paragraph, part))
                         elif group:
-                            if quote in quote_normalized("\n".join(item[1] for item in group)):
+                            if contiguous_excerpt(quote, fold(quote_normalized("\n".join(item[1] for item in group)))):
                                 matches.append((number, tuple(item[0] for item in group)))
                             group = []
         return matches
 
-    def diagnose(self, quote, place):
-        """Verify exact normalized text and distinguish mismatches from wrong anchors."""
+    def diagnose(self, quote, place, *, warnings=None):
+        """Allow equivalent punctuation only after an exact, scoped match fails."""
+        text = quote_normalized(quote)
+        problem = self._diagnose(text, place)
+        if problem and problem.startswith("原稿未连续命中"):
+            fallback = self._diagnose(text.translate(WIDTH_FORM), place,
+                                      lambda value: value.translate(WIDTH_FORM))
+            if fallback is None:
+                if warnings is not None:
+                    warnings.append("仅全半角标点二级匹配通过，请回查原件标点")
+                return None
+        return problem
+
+    def _diagnose(self, text, place, fold=lambda value: value):
         if place.paragraph_errors:
             spans = "、".join(place.paragraph_errors)
             return f"物理段号或范围无效（{spans}），每个范围最多 {MAX_PARAGRAPH_SPAN} 段"
-        text = quote_normalized(quote)
         if not text:
             return "摘录为空，无法逐字校验"
         page_scope = bool(self.page_count and place.pages)
@@ -214,27 +244,27 @@ class DraftIndex:
                        if page in place.pages and (not has_paragraph_scope or number in numbers)}
             has_paragraph_scope = True
         if place.claims:
-            scope = self._locate_in_claims(text, place.claims, numbers if has_paragraph_scope else None)
+            scope = self._locate_in_claims(text, place.claims, numbers if has_paragraph_scope else None, fold=fold)
             if len(scope) == 1:
                 return None
             if len(scope) > 1:
                 return "指定权项存在多处连续命中，定位待核（" + self.describe(
                     (p for _, spans in scope for p in spans), (n for n, _ in scope)) + "）"
         elif has_paragraph_scope:
-            hits = [number for number in sorted(numbers) if text in self.text.get(number, "")]
+            hits = [number for number in sorted(numbers) if contiguous_excerpt(text, fold(self.text.get(number, "")))]
             if len(hits) == 1:
                 return None
             if len(hits) > 1:
                 scope = "指定位置" if page_scope else "指定段号"
                 return scope + "存在多处连续命中，定位待核（" + self.describe(hits) + "）"
-            scoped_claims = self._locate_in_claims(text, self.claims, numbers)
+            scoped_claims = self._locate_in_claims(text, self.claims, numbers, fold=fold)
             if len(scoped_claims) == 1:
                 return None
             if len(scoped_claims) > 1:
                 return "指定段号内多条权项命中，定位待核（" + self.describe(
                     (p for _, spans in scoped_claims for p in spans), (n for n, _ in scoped_claims)) + "）"
-        paragraphs = [number for number, content in self.text.items() if text in content]
-        claim_hits = self._locate_in_claims(text, self.claims)
+        paragraphs = [number for number, content in self.text.items() if contiguous_excerpt(text, fold(content))]
+        claim_hits = self._locate_in_claims(text, self.claims, fold=fold)
         if not paragraphs and not claim_hits:
             return "原稿未连续命中，摘录疑似改字、漏字或来自不同版本"
         for _, group in claim_hits:
@@ -250,7 +280,7 @@ class DraftIndex:
         return None
 
 
-def check_review_quotes(review, snapshot, sections=None):
+def check_review_quotes(review, snapshot, sections=None, *, warnings=None):
     diagnostics, skipped = [], []
     if not isinstance(review, dict):
         return diagnostics, skipped
@@ -268,7 +298,10 @@ def check_review_quotes(review, snapshot, sections=None):
         if row.skipped:
             skipped.append(f"{row.path}：{row.skipped}")
             continue
-        problem = index.diagnose(row.text, row.location)
+        notices = []
+        problem = index.diagnose(row.text, row.location, warnings=notices)
+        if warnings is not None:
+            warnings.extend(f"{row.path}：{notice}" for notice in notices)
         if problem:
             diagnostics.append(f"{row.path}：{problem}")
     return diagnostics, skipped

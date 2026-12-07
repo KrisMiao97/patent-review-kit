@@ -18,7 +18,8 @@ CLAIM_COVERAGE_WARNINGS = {
 }
 REPLACED_WARNINGS = {"claim_path_unresolved", "legend_name_conflict"}
 SENTENCE = re.compile(r"[^。！？；;\n]+[。！？；;]?")
-VAGUE = re.compile(r"优选|最好|(?:大)?约(?!束|定|款|期|会|谈|请|稿|合)")
+VAGUE = re.compile(r"优选|最好|一般|通常|大致|基本上|相当|适当|(?:大)?约(?!束|定|款|期|会|谈|请|稿|合)")
+ATTRIBUTE = re.compile(r"的(?P<attribute>[\u3400-\u9fffA-Za-z0-9]{1,22}?)(?=[，,。；;）)\s]|$)")
 REFERENT = re.compile(
     r"所述\s*(?!的)(?P<term>[\u3400-\u9fffA-Za-z0-9_-]{1,24}?)"
     r"(?=$|[^\u3400-\u9fffA-Za-z0-9_-]|所述|的|与|和|及|包括|包含|设于|设置|设有|位于|"
@@ -174,17 +175,18 @@ def has_text_match(text, term):
                for match in re.finditer(token, text))
 
 
-def wording_clues(snapshot, by_number, paths, incomplete, alternative, sources):
+def wording_clues(snapshot, by_number, paths, incomplete, sources):
     clues = defaultdict(list)
     searchable = {number: normalized(item["body"]).lower() for number, item in by_number.items()}
     for item in snapshot["claims"]:
         number = item["number"]
-        check_paths = by_number.get(number) is item and number in alternative and paths[number]
+        check_paths = by_number.get(number) is item and item["direct_references"] and paths[number]
         vague, referents = defaultdict(dict), defaultdict(dict)
         preceding = ""
         for seg in item["segments"]:
             p = seg["paragraph"]
-            for sentence in SENTENCE.finditer(seg["text"]):
+            joined = re.sub(r"(?<=[\u3400-\u9fff])\s*\n\s*(?=[\u3400-\u9fff])", "", seg["text"])
+            for sentence in SENTENCE.finditer(joined):
                 quote = sentence[0]
                 for match in VAGUE.finditer(quote):
                     vague["约" if match[0] == "大约" else match[0]][p, quote] = None
@@ -192,15 +194,24 @@ def wording_clues(snapshot, by_number, paths, incomplete, alternative, sources):
                     for match in REFERENT.finditer(quote):
                         term = normalize("NFKC", match["term"]).lower()
                         before = normalized(preceding + quote[:match.start()]).lower()
-                        if not has_text_match(before, term):
-                            referents[term][p, quote] = None
+                        if has_text_match(before, term):
+                            continue
+                        attribute = ATTRIBUTE.match(quote[match.end():])
+                        referents[term][p, seg["text"]] = attribute["attribute"] if attribute else ""
                     preceding += quote + "\n"
         for term, quotes in vague.items():
             clues["claim_wording", term].append(
-                {"claim": number, "sources": [sources.add(p, quote) for p, quote in quotes]})
+                {"claim": number, "scope": "claims", "sources": [sources.add(p, quote) for p, quote in quotes]})
         for term, quotes in referents.items():
             missing = [path for path in paths[number] if not any(
                 has_text_match(searchable[parent], term) for parent in path[1:])]
+            for (p, quote), attribute in quotes.items():
+                if attribute and len(missing) < len(paths[number]):
+                    clues["referent_scope_check", term].append({
+                        "claim": number, "attribute": attribute,
+                        "reason": f"「所述」可能修饰已引入的「{term}」，「{attribute}」可在本项首次限定。逐路径核对对象。",
+                        "sources": [sources.add(p, quote)],
+                    })
             if missing:
                 clues["antecedent_text_unmatched", term].append({
                     "claim": number, "missing_paths": missing, "checked_paths": len(paths[number]),
@@ -226,6 +237,152 @@ def wording_clues(snapshot, by_number, paths, incomplete, alternative, sources):
     return clues
 
 
+
+CLAIM_LEAD = re.compile(r"^根据.{1,120}?所述[^，,。;；]+[，,][ \t]*(?:其中[，,])?")
+INTRO_STYLE = re.compile(r"^(根据前述|根据权利要求)[^。；，,]{1,90}?所述")
+CLAUSE = re.compile(r"[^，,。；;]+")
+DUPLICATE_PHRASE = re.compile(r"([\u3400-\u9fff]{2,4})\1")
+ABBREVIATION = re.compile(r"(?<![A-Za-z0-9])([A-Z]{2,8})(?![A-Za-z0-9])")
+ABBREVIATION_EXCLUDED = {"CN", "WO", "US", "EP", "JP", "PDF", "PCT"}
+TERMS = (
+    ("驱动电路", "驱动器电路", False),
+    ("功率因数", "功率因子", True),
+    ("低侧开关", "低压侧开关", True),
+)
+SUMMARY_IDS = re.compile(r"(?:本文|本发明|本申请)(?:所)?(?:公开|描述)的"
+                         r"(?P<name>[\u3400-\u9fff]{2,10})(?P<ids>\d+(?:[、，,]\s*\d+){1,30})")
+FIGURE_INTRO = re.compile(r"图\s*\d+[^。]{0,42}?实施例[^。]{0,22}?")
+
+
+def limit_key(text):
+    """Compare phrasing after removing connective filler, retaining technical terms."""
+    text = re.sub(r"([\u3400-\u9fff]{2,8})中的相应一个\1", r"\1", text)
+    text = text.replace("每一个", "每个")
+    return re.sub(r"^\s*(?:其中|并且|以及|而且)\s*|所述|相应的|\s+", "", text)
+
+
+def claim_limits(item):
+    text = CLAIM_LEAD.sub("", normalized(item["body"]), count=1)
+    return {limit_key(match[0]): match[0] for match in CLAUSE.finditer(text) if len(limit_key(match[0])) >= 12}
+
+
+def alternative_limits(text):
+    if text.count("或") != 1:
+        return set()
+    left, right = text.split("或")
+    variants = set()
+    for size in range(2, min(12, len(left)) + 1):
+        first = left[-size:]
+        if not left[:-size].endswith(("与", "为", "是", "于", "用", "有", "选")):
+            continue
+        for end in range(2, min(12, len(right)) + 1):
+            second = right[:end]
+            if first != second and first[-2:] == second[-2:]:
+                variants.update((left + right[end:], left[:-size] + right))
+    return variants
+
+
+def scan_claim_structure(by_number, paths, clues, sources):
+    clauses = {number: claim_limits(item) for number, item in by_number.items()}
+    indexed = defaultdict(list)
+    templates = defaultdict(list)
+    for number, item in by_number.items():
+        parents = tuple(sorted(set(item["direct_references"])))
+        if not parents or not paths[number]:
+            continue
+        common = set.intersection(*(set(path[1:]) for path in paths[number]))
+        for parent in sorted(common):
+            for key in sorted(clauses[number].keys() & clauses[parent].keys()):
+                clues["claim_redundant_limitation", clauses[number][key]].append({
+                    "claim": number, "ancestor": parent,
+                    "sources": [*sources.claim(item), *sources.claim(by_number[parent])],
+                })
+        if len(clauses[number]) == 1:
+            indexed[parents, next(iter(clauses[number]))].append(number)
+        if len(parents) > 1 and (match := INTRO_STYLE.match(normalized(item["body"]))):
+            templates[re.sub(r"\d+", "N", match[0])].append(number)
+
+    for number, item in by_number.items():
+        parents = tuple(sorted(set(item["direct_references"])))
+        if not parents or not paths[number] or len(clauses[number]) != 1:
+            continue
+        key = next(iter(clauses[number]))
+        for variant in sorted(alternative_limits(key)):
+            for sibling in indexed.get((parents, variant), ()):
+                clues["claim_subsumed_by_sibling", None].append({
+                    "claim": sibling, "covering_claim": number,
+                    "reason": "同一引用组合下存在相近择一分支，仍需核对累计限定和法律范围。",
+                    "sources": [*sources.claim(by_number[sibling]), *sources.claim(item)],
+                })
+    if len(templates) > 1:
+        for style, numbers in templates.items():
+            clues["citation_style_inconsistent", style].append({
+                "claims": numbers, "sources": [ref for number in numbers for ref in sources.claim(by_number[number])],
+            })
+
+
+def scan_document_wording(paragraphs, clues, sources):
+    visible = []
+    for row in paragraphs:
+        text = normalized(row["text"])
+        text = re.sub(r"(?<=[\u3400-\u9fff]) (?=[\u3400-\u9fff])", "", text)
+        scope = row["section"]
+        if (scope == "other" and ("(57)摘要" in text or text.startswith("摘要"))) or scope == "abstract":
+            scope = "abstract"
+        if scope in ("abstract", "claims", "description"):
+            visible.append((row, text, scope))
+    seen = set()
+    for row, text, scope in visible:
+        p, original = row["paragraph"], row["text"]
+        for match in DUPLICATE_PHRASE.finditer(text):
+            # Exclude deliberate repeated-character words, such as 反反复复.
+            term = match[1]
+            if len(set(term)) > 1:
+                clues["duplicate_phrase", term * 2].append({"scope": scope, "sources": [sources.add(p, original)]})
+        for match in ABBREVIATION.finditer(text):
+            term = match[1]
+            if term in ABBREVIATION_EXCLUDED or term in seen:
+                continue
+            seen.add(term)
+            before, after = text[:match.start()], text[match.end():]
+            if not (re.search(r"[\u3400-\u9fff]{2,}\s*\($", before) and after.startswith(")")
+                    or re.match(r"\s*\([\u3400-\u9fff]{2,20}\)", after)):
+                clues["abbr_without_chinese", term].append({"scope": scope, "sources": [sources.add(p, original)]})
+        if scope == "description":
+            for term in dict.fromkeys(match[0] for match in VAGUE.finditer(text)):
+                clues["description_wording", term].append({"scope": scope, "sources": [sources.add(p, original)]})
+
+    for standard, variant, known in TERMS:
+        stable = [row for row, text, _ in visible if standard in text]
+        drifting = [row for row, text, _ in visible if variant in text]
+        if drifting and (stable or known):
+            use = [*stable[:1], *drifting[:3]]
+            clues["term_inconsistent", variant].append({
+                "preferred": standard, "sources": list(dict.fromkeys(
+                    sources.add(row["paragraph"], row["text"]) for row in use)),
+            })
+
+    descriptions = [(row, text) for row, text, scope in visible if scope == "description"]
+    for row, text in descriptions:
+        for group in SUMMARY_IDS.finditer(text):
+            ids = set(re.findall(r"\d+", group["ids"]))
+            label = group["name"]
+            name = re.escape(label).replace("驱动电路", "驱动器?电路")
+            pattern = re.compile(FIGURE_INTRO.pattern + name + r"\s*(\d+)")
+            missing = {}
+            for other, excerpt in descriptions:
+                for number in pattern.findall(excerpt):
+                    if number not in ids:
+                        missing[number] = other
+            if missing:
+                clues["embodiment_list_gap", label].append({
+                    "omitted": sorted(missing, key=int),
+                    "reason": "对照前文实施例编号，先确认本句是否意在列全。",
+                    "sources": [sources.add(row["paragraph"], row["text"]),
+                                *(sources.add(other["paragraph"], other["text"]) for other in missing.values())],
+                })
+
+
 def group(records, key):
     return [{"code": code, **({key: label} if label is not None else {}), "affected": affected}
             for (code, label), affected in records.items()]
@@ -235,7 +392,7 @@ def build_clues(snapshot, snapshot_bytes):
     sources = Sources(snapshot)
     counts, by_number, edges, complete = reference_edges(snapshot)
     formal, limitations = reference_clues(counts, by_number, edges, complete, sources)
-    paths, incomplete, alternative = claim_paths(by_number, edges, limitations)
+    paths, incomplete, _ = claim_paths(by_number, edges, limitations)
     for item in snapshot["claims"]:
         if item["direct_references"] and not item["branches"]:
             ranges = []
@@ -251,7 +408,9 @@ def build_clues(snapshot, snapshot_bytes):
             p = row.get("paragraph")
             evidence = [sources.add(p, snapshot["paragraphs"][p - 1]["text"])] if p else []
             limitations[row["code"], None].append({"message": row["message"], "sources": evidence})
-    wording = wording_clues(snapshot, by_number, paths, incomplete, alternative, sources)
+    wording = wording_clues(snapshot, by_number, paths, incomplete, sources)
+    scan_claim_structure(by_number, paths, wording, sources)
+    scan_document_wording(snapshot["paragraphs"], wording, sources)
     return {
         "clues_version": FORMAT_VERSION,
         "source_file": snapshot["source_file"],

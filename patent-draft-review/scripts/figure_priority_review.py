@@ -97,6 +97,8 @@ def validate_figure_priority(data, *, check_priorities=True):
             if state not in ("match", "suspect", "unclear", "text_label"):
                 raise ValueError(f"{figure} 标号 {mark_id} 状态无效")
             ref = mark.get("legend_mark")
+            if state == "match" and "legend_mark" not in mark and mark_id in legend_by_mark:
+                ref = mark_id
             if ref is not None:
                 ref = text(ref, "marks.legend_mark")
                 if ref not in legend_by_mark:
@@ -104,9 +106,9 @@ def validate_figure_priority(data, *, check_priorities=True):
                 used_marks.add(ref)
             if state == "match" and ref != mark_id:
                 raise ValueError(f"{figure} 标号 {mark_id} 与说明书记载不同，不能标一致")
-            if state != "match":
+            if state in ("suspect", "unclear") or (state == "text_label" and "note" in mark):
                 text(mark.get("note"), "marks.note")
-            if (state == "suspect" or "issue" in mark) and (not isinstance(mark.get("issue"), str) or mark["issue"] not in issues):
+            if (state in ("suspect", "unclear") or "issue" in mark) and (not isinstance(mark.get("issue"), str) or mark["issue"] not in issues):
                 raise ValueError(f"{figure} 标号 {mark_id} 疑点须关联一条意见")
     if seen != set(expected):
         raise ValueError("附图说明、正文所引和实际看到的视图须在逐图核对中逐一登记")
