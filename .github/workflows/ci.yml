@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "codex/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Unit Tests & Package Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install optional Word export dependency
+        run: python -m pip install -r requirements.txt
+
+      - name: Run skill unit tests
+        run: python -B -m unittest discover -s patent-draft-review/tests -p "test_*.py"
+
+      - name: Run packager unit tests
+        run: python -B -m unittest discover -s tools -p "test_*.py"
+
+      - name: Verify WorkBuddy bundle & internal document references
+        run: python tools/package_workbuddy.py "${RUNNER_TEMP}/patent-draft-review-workbuddy-ci.zip"
+
+      - name: Smoke render sample offline HTML report
+        run: python patent-draft-review/scripts/render_review.py patent-draft-review/examples/seedling-box/review.json --output "${RUNNER_TEMP}/demo-ci.html"
